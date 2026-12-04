@@ -14,15 +14,17 @@ import { CombatTab } from "./ui/tabs/CombatTab";
 import { MagicTab } from "./ui/tabs/MagicTab";
 import { ItemsTab } from "./ui/tabs/ItemsTab";
 import { FeaturesTab } from "./ui/tabs/FeaturesTab";
+import { LoreTab } from "./ui/tabs/LoreTab";
 import { Editor } from "./ui/Editor";
 
-type Tab = "main" | "combat" | "magic" | "items" | "features";
+type Tab = "main" | "combat" | "magic" | "items" | "features" | "lore";
 const TABS: { id: Tab; label: string; ic: string }[] = [
   { id: "main", label: "Лист", ic: "◈" },
   { id: "combat", label: "Бой", ic: "⚔" },
   { id: "magic", label: "Магия", ic: "✦" },
   { id: "items", label: "Вещи", ic: "▣" },
   { id: "features", label: "Умения", ic: "❖" },
+  { id: "lore", label: "Лор", ic: "❦" },
 ];
 
 export function classLine(c: Character) {
@@ -151,6 +153,7 @@ function CharacterView({ c }: { c: Character }) {
         {tab === "magic" && <MagicTab c={c} sheet={sheet} />}
         {tab === "items" && <ItemsTab c={c} sheet={sheet} />}
         {tab === "features" && <FeaturesTab c={c} sheet={sheet} />}
+        {tab === "lore" && <LoreTab c={c} />}
       </div>
       <nav className="bottomnav">
         <div className="inner">

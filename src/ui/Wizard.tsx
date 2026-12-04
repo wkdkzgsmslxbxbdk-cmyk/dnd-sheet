@@ -942,7 +942,7 @@ function rollBody(raceId: string, subraceId: string | null) {
   };
 }
 
-export function LookStep({ c, upd }: StepProps) {
+export function LookStep({ c, upd, storyOpen }: StepProps & { storyOpen?: boolean }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState<string | null>(null);
   const ap = c.appearance ?? {};
@@ -1001,7 +1001,7 @@ export function LookStep({ c, upd }: StepProps) {
         </div>
         {body && <div className="tip" style={{ marginTop: 4 }}>Рост и вес бросаются по таблице из книги для вашей расы.</div>}
       </div>
-      <details className="card">
+      <details className="card" open={storyOpen}>
         <summary><b>Характер и история</b> <span className="faint">— необязательно</span></summary>
         <label style={{ marginTop: 8 }}>Черты характера</label>
         <textarea style={{ minHeight: 60 }} value={st.personality ?? ""} placeholder="Как герой ведёт себя? Что в нём сразу замечают?" onChange={(e) => setSt("personality", e.target.value)} />
@@ -1011,6 +1011,8 @@ export function LookStep({ c, upd }: StepProps) {
         <textarea style={{ minHeight: 60 }} value={st.bonds ?? ""} placeholder="Кто или что ему дорого? Кому он должен?" onChange={(e) => setSt("bonds", e.target.value)} />
         <label>Слабости</label>
         <textarea style={{ minHeight: 60 }} value={st.flaws ?? ""} placeholder="Чего он боится? Какая привычка мешает жить?" onChange={(e) => setSt("flaws", e.target.value)} />
+        <label>Союзники и организации</label>
+        <textarea style={{ minHeight: 60 }} value={st.allies ?? ""} placeholder="Учителя, друзья, орден или гильдия, враги" onChange={(e) => setSt("allies", e.target.value)} />
         <label>История</label>
         <textarea value={st.history ?? ""} placeholder="Откуда он и почему отправился в путь?" onChange={(e) => setSt("history", e.target.value)} />
       </details>

@@ -7,7 +7,7 @@ test("desktop: app loads, creates a character, all tabs render", async ({ page }
   await page.getByRole("button", { name: "+ Новый персонаж" }).click();
   await page.getByRole("button", { name: /Я знаю правила/ }).click();
   await page.locator(".topbar button", { hasText: "Готово" }).click();
-  for (const t of ["Бой", "Магия", "Вещи", "Умения", "Лист"]) {
+  for (const t of ["Бой", "Магия", "Вещи", "Умения", "Лор", "Лист"]) {
     await page.locator(".bottomnav button", { hasText: t }).click();
     await expectNoOverflow(page, t);
   }

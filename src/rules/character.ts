@@ -104,7 +104,8 @@ export interface Character {
   /** picture chosen by the player (small JPEG data URL); null = class emblem */
   portrait?: string | null;
   appearance?: { age?: string; height?: string; weight?: string; eyes?: string; hair?: string; skin?: string };
-  story?: { personality?: string; ideals?: string; bonds?: string; flaws?: string; history?: string };
+  /** allies = "Allies & Organizations" of the official sheet: mentors, NPCs, orders, enemies */
+  story?: { personality?: string; ideals?: string; bonds?: string; flaws?: string; allies?: string; history?: string };
   /** finished the creation wizard */
   created?: boolean;
 }
