@@ -104,8 +104,12 @@ test("create a Light cleric from scratch and play a round", async ({ page }) => 
   await r.getByRole("button", { name: "Закрыть" }).click();
 
   const hpInput = page.locator("input[placeholder='Число']");
-  const hpNow = async () => Number(await page.locator(".card", { hasText: "Хиты" }).first().locator("span").first().innerText());
+  const hpCard = page.locator(".card", { has: page.locator("h2", { hasText: "Хиты" }) });
+  const hpNow = async () => Number(await hpCard.locator(".row > span").first().innerText());
   const before = await hpNow();
+  // a character made in the editor starts at full HP (cleric 3, CON +2: 8 + 2×5 + 3×2 = 24)
+  await expect(hpCard).toContainText("максимум 24");
+  expect(before).toBe(24);
   await hpInput.fill("5");
   await page.getByRole("button", { name: "Урон", exact: true }).click();
   expect(await hpNow()).toBe(before - 5);

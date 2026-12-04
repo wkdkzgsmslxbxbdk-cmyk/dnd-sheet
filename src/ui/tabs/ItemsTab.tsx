@@ -57,7 +57,12 @@ export function ItemsTab({ c, sheet }: { c: Character; sheet: Sheet }) {
           </div>
         </span>
         {magic?.attune && (
-          <button className={`small${item.attuned ? " primary" : ""}`} onClick={() => setItem(item.uid, (i) => (i.attuned = !i.attuned))} title="Настройка">
+          <button
+            className={`small${item.attuned ? " primary" : ""}`}
+            disabled={!item.attuned && sheet.attuned >= 3}
+            onClick={() => setItem(item.uid, (i) => (i.attuned = !i.attuned))}
+            title={!item.attuned && sheet.attuned >= 3 ? "Уже настроено 3 предмета — это максимум" : "Настройка"}
+          >
             {item.attuned ? "✓" : "◯"}
           </button>
         )}

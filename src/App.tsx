@@ -85,7 +85,7 @@ function CharacterList() {
             <span className="grow" style={{ minWidth: 0 }}>
               <b>{ch.name || "Без имени"}</b>
               <div className="muted" style={{ fontSize: 13 }}>
-                {ch.created === false ? "Создание не закончено — продолжить" : `${catalog.races[ch.raceId]?.name} · ${classLine(ch)} · ур. ${totalLevel(ch)}`}
+                {ch.created === false ? "Создание не закончено — продолжить" : [catalog.races[ch.raceId]?.name, classLine(ch), `ур. ${totalLevel(ch)}`].filter(Boolean).join(" · ")}
               </div>
             </span>
           </button>
@@ -109,7 +109,7 @@ function CharacterList() {
 function CharacterView({ c }: { c: Character }) {
   const [tab, setTab] = useState<Tab>("main");
   const [menu, setMenu] = useState(false);
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState<false | true | "new">(false);
   const [diceOpen, setDiceOpen] = useState(false);
   const select = useStore((s) => s.select);
   const update = useStore((s) => s.update);
@@ -123,10 +123,10 @@ function CharacterView({ c }: { c: Character }) {
         c={c}
         onDone={() => setTab("main")}
         onExit={() => select(null)}
-        onAdvanced={() => { update(c.id, (x) => (x.created = true)); setEdit(true); }}
+        onAdvanced={() => { update(c.id, (x) => (x.created = true)); setEdit("new"); }}
       />
     );
-  if (edit) return <Editor c={c} onDone={() => setEdit(false)} />;
+  if (edit) return <Editor c={c} fresh={edit === "new"} onDone={() => setEdit(false)} />;
 
   return (
     <>
@@ -135,7 +135,7 @@ function CharacterView({ c }: { c: Character }) {
         <Avatar c={c} size={34} />
         <div className="title">
           <b>{c.name || "Без имени"}</b>
-          <span>{catalog.races[c.raceId]?.name} · {classLine(c)}</span>
+          <span>{[catalog.races[c.raceId]?.name, classLine(c)].filter(Boolean).join(" · ")}</span>
         </div>
         <button
           className={`small mode-btn ${mode}`}
@@ -211,7 +211,11 @@ function DiceTray({ open, onClose }: { open: boolean; onClose: () => void }) {
   const setAnimateDice = useStore((s) => s.setAnimateDice);
   const roll = (s: string) => {
     try {
-      rollFree(parseDice(s));
+      const e = parseDice(s);
+      if (!e.dice.length && !e.flat) throw new Error("Введите кубы, например 2к6 + 3");
+      if (e.dice.some((t) => t.d < 1 || t.d > 1000)) throw new Error("Такого куба не бывает: грани от 1 до 1000");
+      if (e.dice.reduce((n, t) => n + Math.abs(t.n), 0) > 100) throw new Error("Не больше 100 кубов за один бросок");
+      rollFree(e);
       setErr(null);
     } catch (e) {
       setErr((e as Error).message);
@@ -272,7 +276,11 @@ function RollToast() {
         {r.faces?.length ? (
           <DiceRow key={r.id} faces={r.faces} animate={animate} crit={r.crit && !isDamage} fumble={r.fumble} onLanded={() => setLandedId(r.id)} />
         ) : null}
-        {landed && r.crit && <div className="pill good" style={{ marginTop: 4 }}>{isDamage ? "Критический урон: кубы удвоены" : "Критическое попадание!"}</div>}
+        {landed && r.crit && (
+          <div className="pill good" style={{ marginTop: 4 }}>
+            {isDamage ? "Критический урон: кубы удвоены" : r.label.startsWith("Атака") ? "Критическое попадание!" : r.label.startsWith("Спасбросок от смерти") ? "Естественная 20" : "Естественная 20 (у проверок и спасбросков автоуспеха нет)"}
+          </div>
+        )}
         {landed && r.fumble && <div className="pill bad" style={{ marginTop: 4 }}>Естественная 1</div>}
         <div className="breakdown" style={{ marginTop: 6 }}>
           {r.parts.map((p, i) => (

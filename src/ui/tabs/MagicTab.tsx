@@ -20,6 +20,8 @@ interface ListedSpell {
   classId: string;
   prepared: boolean;
   always: boolean;
+  /** the class prepares spells (cleric, druid, paladin, wizard, artificer); known casters don't */
+  prepares?: boolean;
   note?: string;
   fixedSlot?: number;
   resourceId?: string;
@@ -53,7 +55,9 @@ export function MagicTab({ c, sheet }: { c: Character; sheet: Sheet }) {
       const sp = catalog.spells[k.id];
       if (!sp || seen.has(sp.id)) continue;
       seen.add(sp.id);
-      out.push({ spell: sp, classId: k.classId, prepared: k.prepared, always: false });
+      // bards, sorcerers, warlocks, rangers know their spells: nothing to prepare, always ready
+      const prepares = Boolean(sheet.casting.find((x) => x.classId === k.classId)?.prepared);
+      out.push({ spell: sp, classId: k.classId, prepared: k.prepared || !prepares, always: false, prepares });
     }
     for (const r of sheet.racialSpells) {
       const sp = catalog.spells[r.spellId];
@@ -173,7 +177,7 @@ export function MagicTab({ c, sheet }: { c: Character; sheet: Sheet }) {
               const main = r.effects[0];
               return (
                 <div className="li tap" key={l.spell.id} onClick={() => setOpen(l)}>
-                  {l.spell.level > 0 && !l.always && (
+                  {l.spell.level > 0 && !l.always && l.prepares && (
                     <input
                       type="checkbox"
                       title="Подготовлено"
@@ -227,12 +231,17 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
   const slotsLeft = (lv: number) => (sheet.slots[lv - 1] ?? 0) - (c.slotsUsed[lv - 1] ?? 0);
   const pactLeft = sheet.pact ? sheet.pact.count - c.pactUsed : 0;
   const usePact = l.classId === "warlock" && sheet.pact && r.slot === sheet.pact.level && pactLeft > 0;
-  const canCast = sp.level === 0 || l.resourceId ? true : usePact || slotsLeft(r.slot) > 0;
+  // racial / feat spells "once per long rest" are tracked as a resource
+  const res = l.resourceId ? sheet.resources.find((x) => x.id === l.resourceId) : undefined;
+  const resLeft = res ? (res.unlimited ? Infinity : res.max - res.used) : Infinity;
+  const canCast = l.resourceId ? resLeft > 0 : sp.level === 0 || usePact || slotsLeft(r.slot) > 0;
   const ac = Number(targetAc) || 0;
+  // Eldritch Blast, Scorching Ray: every beam / ray is its own attack roll, a crit doubles only that beam
+  const beams = r.attack && r.effects[0]?.kind === "damage" && r.effects[0].count > 1 ? r.effects[0].count : 1;
 
   const cast = () => {
     update(c.id, (x) => {
-      if (l.resourceId) x.used[l.resourceId] = (x.used[l.resourceId] ?? 0) + 1;
+      if (l.resourceId) x.used[l.resourceId] = Math.min(res && !res.unlimited ? res.max : Infinity, (x.used[l.resourceId] ?? 0) + 1);
       else if (sp.level > 0) {
         if (usePact) x.pactUsed += 1;
         else x.slotsUsed[r.slot - 1] = (x.slotsUsed[r.slot - 1] ?? 0) + 1;
@@ -241,11 +250,14 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
     });
   };
 
-  const rollEffect = (e: SpellEffect, crit = false) => {
-    const total = effectTotal(e);
-    rollDamage(`${KIND_RU[e.kind]}: ${sp.name}${e.type ? ` (${damageTypeById[e.type]?.name ?? ""})` : ""}`, total, {
+  const rollEffect = (e: SpellEffect, crit = false, oneBeam = false) => {
+    const total = oneBeam ? e.expr : effectTotal(e);
+    rollDamage(`${KIND_RU[e.kind]}: ${sp.name}${oneBeam ? " (один луч)" : ""}${e.type ? ` (${damageTypeById[e.type]?.name ?? ""})` : ""}`, total, {
       crit,
-      note: [e.count > 1 ? `${e.count} × (${formatDice(e.expr)})` : formatDice(e.expr), e.note].filter(Boolean).join(" · "),
+      note: [
+        oneBeam ? `${formatDice(e.expr)}; атака и урон — отдельно для каждого из ${e.count}` : e.count > 1 ? `${e.count} × (${formatDice(e.expr)})` : formatDice(e.expr),
+        e.note,
+      ].filter(Boolean).join(" · "),
     });
   };
 
@@ -280,10 +292,10 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
           </div>
         )}
         {r.attack && (
-          <div className="stat" onClick={() => rollCheck(`Атака: ${sp.name}`, r.attack!, { onHit: r.effects[0] ? { label: "Урон", run: (crit) => rollEffect(r.effects[0], crit) } : undefined })}>
+          <div className="stat" onClick={() => rollCheck(`Атака: ${sp.name}${beams > 1 ? " (один луч)" : ""}`, r.attack!, { onHit: r.effects[0] ? { label: "Урон", run: (crit) => rollEffect(r.effects[0], crit, beams > 1) } : undefined })}>
             <div className="lb">Атака заклинанием</div>
             <div className="vl">{formatMod(r.attack.value)}</div>
-            <div className="sub">нажмите, чтобы бросить</div>
+            <div className="sub">{beams > 1 ? `${beams} атаки — по одной на каждый луч` : "нажмите, чтобы бросить"}</div>
           </div>
         )}
         {r.effects.map((e, i) => (
@@ -327,7 +339,7 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
       ))}
 
       <button className="primary" style={{ width: "100%", marginBottom: 12 }} disabled={!canCast} onClick={() => { cast(); onClose(); }}>
-        {sp.level === 0 ? "Наложить" : l.resourceId ? "Наложить (особенность расы)" : canCast ? `Наложить, ячейка ${r.slot} уровня${usePact ? " (договор)" : ""}` : `Нет ячеек ${r.slot} уровня`}
+        {l.resourceId ? (canCast ? "Наложить (особенность расы)" : "Уже использовано до отдыха") : sp.level === 0 ? "Наложить" : canCast ? `Наложить, ячейка ${r.slot} уровня${usePact ? " (договор)" : ""}` : `Нет ячеек ${r.slot} уровня`}
         {sp.conc ? " · концентрация" : ""}
       </button>
 

@@ -196,7 +196,8 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
 
 /* roll toast */
 .roll {
-  position: fixed; left: 0; right: 0; bottom: 68px; z-index: 40; display: flex; justify-content: center; pointer-events: none;
+  /* above dialogs: a roll made from a spell card must stay clickable (Урон / Закрыть) */
+  position: fixed; left: 0; right: 0; bottom: 68px; z-index: 60; display: flex; justify-content: center; pointer-events: none;
   padding: 0 10px calc(env(safe-area-inset-bottom));
 }
 .roll .box {
@@ -295,10 +296,14 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
 .rules h4 { margin: 10px 0 4px; font-size: 14px; }
 .rules ul { margin: 0 0 8px; padding-left: 20px; }
 
-.death-saves { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; align-items: center; }
+.death-saves { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 8px; align-items: center; }
 .death-saves button { grid-column: 1 / -1; }
 .ds-label { width: 64px; font-size: 13px; }
 .dot.big { width: 16px; height: 16px; }
+.pill-x { padding: 0 2px; margin-left: 2px; border: 0; background: transparent; color: inherit; font-size: 14px; line-height: 1; }
+button.dot { padding: 0; background: transparent; min-height: 0; border-radius: 50%; }
+button.dot.big { width: 24px; height: 24px; }
+.death-saves > .faint { grid-column: 1 / -1; }
 .dot.fail { background: var(--bad); border-color: var(--bad); }
 .hp-controls { display: grid; grid-template-columns: 76px repeat(3, minmax(0, 1fr)); gap: 6px; }
 .hp-controls button { padding: 8px 4px; }

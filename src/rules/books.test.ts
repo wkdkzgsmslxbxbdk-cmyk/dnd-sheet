@@ -111,6 +111,25 @@ describe("PHB content", () => {
     expect(s.initiative.value).toBe(2 + 5);
   });
 
+  it("Martial Arts needs no armor and no shield; Tavern Brawler unarmed strike is a d4", () => {
+    const monk = make({
+      raceId: "human",
+      base: { str: 12, dex: 16, con: 12, int: 10, wis: 14, cha: 10 }, // STR 13, DEX 17
+      classes: [{ classId: "monk", subclassId: null, level: 5, hpRolls: [] }],
+    });
+    const unarmed = (c: Character) => derive(c).attacks.find((a) => a.uid === "unarmed")!;
+    expect(formatDice(unarmed(monk).damage)).toBe("1к6 + 3");
+    expect(unarmed(monk).toHit.value).toBe(3 + 3);
+    monk.inventory = [{ uid: "s", baseId: "shield", magicId: null, custom: null, qty: 1, equipped: true, attuned: false }];
+    expect(formatDice(unarmed(monk).damage)).toBe("2"); // 1 + STR, no Martial Arts
+    expect(unarmed(monk).toHit.value).toBe(1 + 3);
+    monk.asi = { "monk:4": { kind: "feat", featId: "tavern-brawler" } };
+    monk.choices = { [choiceKey("feat:tavern-brawler", 0)]: ["con"] };
+    expect(formatDice(unarmed(monk).damage)).toBe("1к4 + 1");
+    monk.inventory = [];
+    expect(formatDice(unarmed(monk).damage)).toBe("1к6 + 3"); // d6 Martial Arts beats d4
+  });
+
   it("wood elf walks 35 ft; drow has superior darkvision", () => {
     expect(derive(make({ raceId: "elf", subraceId: "wood-elf" })).speed.value).toBe(35);
     expect(derive(make({ raceId: "elf", subraceId: "drow" })).senses.some((x) => x.range === 120)).toBe(true);

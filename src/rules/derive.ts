@@ -795,7 +795,11 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
   const dueling = has("fighter-fighting-style-dueling") || has("fighting-style-dueling") || has("ranger-fighting-style-dueling");
   const twf = has("fighter-fighting-style-two-weapon-fighting") || has("ranger-fighting-style-two-weapon-fighting");
   const monkLevel = classLevel("monk");
-  const martialDie: number | null = monkLevel ? cs("monk").martial_arts?.dice_value ?? 4 : null;
+  // PHB Martial Arts: "while you are unarmed or wielding only monk weapons and you aren't wearing armor or wielding a shield"
+  const martialBlocked = monkLevel > 0 && Boolean(wornArmor || wornShield);
+  const martialDie: number | null = monkLevel && !martialBlocked ? cs("monk").martial_arts?.dice_value ?? 4 : null;
+  // PHB Tavern Brawler: "your unarmed strike uses a d4 for damage"
+  const brawler = feats.some((f) => f.id === "tavern-brawler");
   const sa = classLevel("rogue") ? cs("rogue").sneak_attack : null;
   const sneakAttack = sa ? `${sa.dice_count}к${sa.dice_value}` : null;
 
@@ -811,7 +815,7 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
     const magicBonus = (eff?.mods ?? []).filter((m) => m.k === "weapon").reduce((s, m) => s + (m as { v: number }).v, 0);
     const extra = (eff?.mods ?? []).filter((m): m is Extract<ItemMod, { k: "weaponExtra" }> => m.k === "weaponExtra").map((m) => ({ dice: m.dice.replace("d", "к"), type: m.type, when: m.when }));
     const finesse = wd.props.includes("finesse") || x.magic?.id === "sun-blade";
-    const monkOk = monkLevel > 0 && isMonkWeapon(w);
+    const monkOk = martialDie != null && isMonkWeapon(w);
     let ability: Ability = wd.range === "ranged" ? "dex" : "str";
     if ((finesse || monkOk) && mods.dex > mods[ability]) ability = "dex";
     // e.g. Hex Warrior: "you can use your Charisma modifier instead of Strength or Dexterity"
@@ -826,7 +830,9 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
       ...(archery && wd.range === "ranged" ? [{ label: "Боевой стиль: Стрельба", value: 2 }] : []),
       ...effParts(effs("weaponAttack").filter(({ e }) => rangeOk(e.range))),
     ]);
-    let die = (x.item.twoHanded && wd.twoHanded) || wd.dice || "1";
+    // versatile in two hands — impossible while a shield is on the arm
+    const twoHands = Boolean(x.item.twoHanded && wd.twoHanded && !wornShield);
+    let die = (twoHands && wd.twoHanded) || wd.dice || "1";
     if (monkOk && martialDie) {
       const cur = parseDice(die);
       const curMax = cur.dice[0]?.d ?? 1;
@@ -844,8 +850,10 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
       dmg = add(dmg, flat(magicBonus));
       dmgParts.push(`+${magicBonus} (магия)`);
     }
-    const otherWeaponHeld = heldWeapons.length > 1;
-    if (dueling && wd.range === "melee" && !x.item.twoHanded && !wd.props.includes("two-handed") && !otherWeaponHeld) {
+    // Dueling: "a melee weapon in one hand and no other weapons". A bow ticked only so that its attack
+    // shows up is slung on the back between shots, so only other melee weapons cancel the bonus.
+    const otherWeaponHeld = heldWeapons.some((h) => h !== x && h.base!.weapon!.range === "melee");
+    if (dueling && wd.range === "melee" && !twoHands && !wd.props.includes("two-handed") && !otherWeaponHeld) {
       dmg = add(dmg, flat(2));
       dmgParts.push("+2 (Дуэлянт)");
     }
@@ -870,7 +878,7 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
     if (has("divine-strike")) extra.push({ dice: classLevel("cleric") >= 14 ? "2к8" : "1к8", type: "radiant", when: "Божественный удар, раз в ход" });
     if (c.concentration === "hunters-mark") extra.push({ dice: "1к6", type: wd.type ?? "", when: "Метка охотника, по отмеченной цели" });
     if (has("fighting-style-great-weapon-fighting") || has("fighter-fighting-style-great-weapon-fighting")) {
-      if (wd.props.includes("two-handed") || (x.item.twoHanded && wd.twoHanded)) notes.push("Сражение большим оружием: перебросьте 1 и 2 на кубах урона.");
+      if (wd.props.includes("two-handed") || twoHands) notes.push("Сражение большим оружием: перебросьте 1 и 2 на кубах урона.");
     }
     const range = wd.range === "ranged" ? `${wd.normal}/${wd.long} фт` : wd.thrown ? `5 фт, метание ${wd.thrown.normal}/${wd.thrown.long} фт` : wd.props.includes("reach") ? "10 фт" : "5 фт";
     attacks.push({
@@ -892,10 +900,12 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
   }
   // unarmed strike: PHB "1 + your Strength modifier", monks use Martial Arts
   {
-    const ability: Ability = monkLevel && mods.dex > mods.str ? "dex" : "str";
-    const base = martialDie ? dice(1, martialDie) : flat(1);
+    const ability: Ability = martialDie && mods.dex > mods.str ? "dex" : "str";
+    const die = Math.max(martialDie ?? 0, brawler ? 4 : 0);
+    const base = die ? dice(1, die) : flat(1);
     let dmg = add(base, flat(mods[ability]));
-    const parts = [martialDie ? `1к${martialDie} (Боевые искусства)` : "1 (безоружный удар)", `${mods[ability] >= 0 ? "+" : "−"}${Math.abs(mods[ability])} (${SHORT[ability]})`];
+    const dieLabel = !die ? "1 (безоружный удар)" : martialDie && martialDie >= die ? `1к${die} (Боевые искусства)` : `1к${die} (Драчун)`;
+    const parts = [dieLabel, `${mods[ability] >= 0 ? "+" : "−"}${Math.abs(mods[ability])} (${SHORT[ability]})`];
     if (rageDamage && ability === "str") {
       dmg = add(dmg, flat(rageDamage));
       parts.push(`+${rageDamage} (ярость)`);
@@ -914,7 +924,11 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
       proficient: true,
       melee: true,
       critFrom,
-      notes: monkLevel ? ["Боевые искусства: после атаки действием можно ударить бонусным действием."] : [],
+      notes: martialDie
+        ? ["Боевые искусства: после атаки действием можно ударить бонусным действием."]
+        : martialBlocked
+          ? ["Боевые искусства не работают в доспехе или со щитом."]
+          : [],
     });
   }
 

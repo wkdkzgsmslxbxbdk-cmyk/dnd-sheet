@@ -19,10 +19,27 @@ export function subclassLevel(classId: string): number {
   return Number.isFinite(lv) && lv < 99 ? lv : 3;
 }
 
-export function Editor({ c, onDone }: { c: Character; onDone: () => void }) {
+export function Editor({ c, fresh = false, onDone }: { c: Character; fresh?: boolean; onDone: () => void }) {
   const update = useStore((s) => s.update);
   const upd = (f: (x: Character) => void) => update(c.id, f);
   const sheet = useMemo(() => derive(c), [c]);
+  // HP when the editor opened: a level-up adds the gain in maximum to current HP
+  const [start] = useState(() => ({ max: sheet.hpMax.value }));
+  // Both «Готово» buttons: HP and spent resources follow the new numbers
+  const finish = () => {
+    const max = sheet.hpMax.value;
+    upd((x) => {
+      if (fresh) x.hp.current = max; // a new character starts at full HP
+      else if (x.hp.current > 0 && max > start.max) x.hp.current += max - start.max; // level up: + the gain (a creature at 0 HP stays down)
+      if (x.hp.current > max) x.hp.current = max;
+      // after a level down nothing may be "used" beyond the new maximum
+      x.slotsUsed = x.slotsUsed.map((u, i) => Math.min(u, sheet.slots[i] ?? 0));
+      x.pactUsed = Math.min(x.pactUsed, sheet.pact?.count ?? 0);
+      for (const h of sheet.hitDice) if ((x.hitDiceUsed[h.die] ?? 0) > h.total) x.hitDiceUsed[h.die] = h.total;
+      for (const r of sheet.resources) if ((x.used[r.id] ?? 0) > r.max) x.used[r.id] = r.max;
+    });
+    onDone();
+  };
   const [method, setMethod] = useState<Method>("standard");
   const [rolled, setRolled] = useState<{ sets: number[][]; values: number[] } | null>(null);
   const race = catalog.races[c.raceId];
@@ -85,7 +102,7 @@ export function Editor({ c, onDone }: { c: Character; onDone: () => void }) {
     <>
       <div className="topbar">
         <div className="title"><b>Редактор</b><span>{c.name}</span></div>
-        <button className="primary small" onClick={onDone}>Готово</button>
+        <button className="primary small" onClick={finish}>Готово</button>
       </div>
       <div className="content">
         <div className="card">
@@ -378,10 +395,14 @@ export function Editor({ c, onDone }: { c: Character; onDone: () => void }) {
           <label style={{ marginTop: 8 }}>
             <input type="checkbox" checked={c.hp.maxOverride != null} onChange={(e) => upd((x) => (x.hp.maxOverride = e.target.checked ? sheet.hpMax.value : null))} /> Задать максимум вручную
           </label>
-          {c.hp.maxOverride != null && <input inputMode="numeric" value={c.hp.maxOverride} onChange={(e) => upd((x) => (x.hp.maxOverride = Number(e.target.value) || 0))} />}
+          {c.hp.maxOverride != null && (
+            <input inputMode="numeric" value={c.hp.maxOverride} onChange={(e) => upd((x) => (x.hp.maxOverride = Math.max(1, Number(e.target.value.replace(/\D/g, "")) || 1)))} />
+          )}
         </div>
 
-        <button className="primary" onClick={() => { upd((x) => { if (x.hp.current === 0 || x.hp.current > sheet.hpMax.value) x.hp.current = sheet.hpMax.value; }); onDone(); }}>Готово</button>
+        <button className="primary" onClick={finish}>
+          Готово
+        </button>
       </div>
     </>
   );

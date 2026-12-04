@@ -29,13 +29,23 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
       left -= fromTemp;
       const before = Math.min(x.hp.current, max);
       x.hp.current = Math.max(0, before - left);
-      // PHB: massive damage — remaining damage >= max HP means instant death
-      if (before - left <= -max) x.deathSaves.fail = 3;
-      if (x.concentration && n > 0) {
-        /* reminder handled below */
+      if (left <= 0) return;
+      if (before > 0) {
+        // dropping to 0: a fresh set of death saves
+        if (x.hp.current === 0) x.deathSaves = { ok: 0, fail: 0 };
+        // PHB: massive damage — damage left over after dropping to 0 that is >= max HP kills outright
+        if (left - before >= max) x.deathSaves.fail = 3;
+      } else {
+        // PHB: damage while at 0 hit points is a death save failure (a critical hit is two — tap the dot)
+        x.deathSaves.fail = left >= max ? 3 : Math.min(3, x.deathSaves.fail + 1);
+        x.deathSaves.ok = x.deathSaves.ok >= 3 ? 0 : x.deathSaves.ok; // a stable creature taking damage is dying again
       }
+      // unconscious at 0 HP: concentration simply ends (PHB "Incapacitated ... loses concentration")
+      if (x.hp.current === 0) x.concentration = null;
     });
-    if (c.concentration) {
+    // dropping to 0 already ended concentration above: no save to roll
+    const dropsToZero = Math.min(c.hp.current, max) + c.hp.temp <= n;
+    if (c.concentration && !dropsToZero) {
       const dc = Math.max(10, Math.floor(n / 2));
       rollCheck(`Концентрация: спасбросок ТЕЛ, Сл ${dc}`, sheet.saves.con.calc, { note: `Сл = 10 или половина урона (${Math.floor(n / 2)}), что больше. Провал — концентрация на «${catalog.spells[c.concentration]?.name}» прерывается.` });
     }
@@ -57,6 +67,8 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
   };
 
   const deathSave = () => {
+    // dead stays dead, a stable creature stops rolling
+    if (c.deathSaves.fail >= 3 || c.deathSaves.ok >= 3) return;
     const r = rollDie(20);
     upd((x) => {
       if (r === 20) {
@@ -101,9 +113,14 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
         <div className="row" style={{ alignItems: "baseline" }}>
           <span style={{ fontSize: 34, fontWeight: 700 }}>{cur}</span>
           <span className="muted">/ {max}</span>
-          {c.hp.temp > 0 && <span className="pill accent">+{c.hp.temp} врем.</span>}
+          {c.hp.temp > 0 && (
+            <span className="pill accent">
+              +{c.hp.temp} врем.
+              <button type="button" className="pill-x" aria-label="Убрать временные хиты" onClick={() => upd((x) => (x.hp.temp = 0))}>×</button>
+            </span>
+          )}
           <span className="grow" />
-          <button className="small" onClick={() => upd((x) => (x.hp.current = max))}>Полностью</button>
+          <button className="small" onClick={() => upd((x) => { x.hp.current = max; x.deathSaves = { ok: 0, fail: 0 }; })}>Полностью</button>
         </div>
         <div className="hp-bar" style={{ margin: "6px 0 10px" }}><div className={pct < 34 ? "low" : ""} style={{ width: `${pct}%` }} /></div>
         <div className="hp-controls">
@@ -120,17 +137,24 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
         )}
         {down && (
           <div style={{ marginTop: 10 }}>
-            <div className="bad-box">При 0 хитов вы без сознания. В начале хода совершайте спасбросок от смерти: 10+ успех, 3 успеха — стабилизация, 3 провала — смерть.</div>
+            <div className="bad-box">При 0 хитов вы без сознания. В начале хода совершайте спасбросок от смерти: 10+ успех, 3 успеха — стабилизация, 3 провала — смерть. Урон при 0 хитов — провал (критический удар — два).</div>
             <div className="death-saves">
               <div className="row">
                 <span className="ds-label">Успехи</span>
-                {[0, 1, 2].map((i) => <span key={i} className={`dot big ${c.deathSaves.ok > i ? "on" : ""}`} />)}
+                {[0, 1, 2].map((i) => (
+                  <button key={i} type="button" aria-label={`Успехов: ${i + 1}`} className={`dot big ${c.deathSaves.ok > i ? "on" : ""}`}
+                    onClick={() => upd((x) => (x.deathSaves.ok = x.deathSaves.ok === i + 1 ? i : i + 1))} />
+                ))}
               </div>
               <div className="row">
                 <span className="ds-label">Провалы</span>
-                {[0, 1, 2].map((i) => <span key={i} className={`dot big ${c.deathSaves.fail > i ? "fail" : ""}`} />)}
+                {[0, 1, 2].map((i) => (
+                  <button key={i} type="button" aria-label={`Провалов: ${i + 1}`} className={`dot big ${c.deathSaves.fail > i ? "fail" : ""}`}
+                    onClick={() => upd((x) => (x.deathSaves.fail = x.deathSaves.fail === i + 1 ? i : i + 1))} />
+                ))}
               </div>
-              <button className="primary" onClick={deathSave}>Спасбросок от смерти</button>
+              <div className="faint">Кружки можно нажимать вручную: крит по лежащему, стабилизация Медициной и т. п.</div>
+              <button className="primary" disabled={c.deathSaves.fail >= 3 || c.deathSaves.ok >= 3} onClick={deathSave}>Спасбросок от смерти</button>
             </div>
             {c.deathSaves.fail >= 3 && <div className="bad-box" style={{ marginTop: 6 }}>Три провала — персонаж погиб.</div>}
             {c.deathSaves.ok >= 3 && <div className="info-box" style={{ marginTop: 6 }}>Три успеха — персонаж стабилизирован.</div>}
@@ -163,13 +187,17 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
         {sheet.sneakAttack && <div className="faint" style={{ marginTop: 6 }}>Скрытая атака: {sheet.sneakAttack}, раз в ход.</div>}
         {sheet.breath && (
           <div className="li tap" onClick={() => {
+            if ((c.used["breath-weapon"] ?? 0) >= 1) return; // once per short or long rest
             const b = sheet.breath!;
             rollDamage(`Оружие дыхания (${damageTypeById[b.type ?? ""]?.name ?? ""})`, parseDice(b.dice), { note: `Спасбросок ${b.save.toUpperCase()} Сл ${b.dc.value}, при успехе половина урона. ${b.area.type === "line" ? "Линия 5 × 30 фт" : "Конус 15 фт"}.` });
             upd((x) => (x.used["breath-weapon"] = 1));
           }}>
             <span className="grow">
               <b>Оружие дыхания</b>
-              <div className="faint">{formatDice(parseDice(sheet.breath.dice))} · спас Сл {sheet.breath.dc.value}</div>
+              <div className="faint">
+                {formatDice(parseDice(sheet.breath.dice))} · спас Сл {sheet.breath.dc.value}
+                {(c.used["breath-weapon"] ?? 0) >= 1 && " · использовано, вернётся после отдыха"}
+              </div>
             </span>
             <span className="val">{formatDice(parseDice(sheet.breath.dice))}</span>
           </div>
@@ -203,7 +231,7 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
                 {r.unlimited ? (
                   <span className="pill good">без ограничений</span>
                 ) : (
-                  <Counter value={r.max - r.used} max={r.max} suffix={`/${r.max}`} onChange={(v) => upd((x) => (x.used[r.id] = r.max - v))} />
+                  <Counter value={Math.max(0, r.max - r.used)} max={r.max} suffix={`/${r.max}`} onChange={(v) => upd((x) => (x.used[r.id] = r.max - v))} />
                 )}
               </div>
             ))}
@@ -226,6 +254,7 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
                   upd((x) => {
                     x.hitDiceUsed[h.die] = (x.hitDiceUsed[h.die] ?? 0) + 1;
                     x.hp.current = Math.min(max, x.hp.current + gain);
+                    if (x.hp.current > 0) x.deathSaves = { ok: 0, fail: 0 };
                   });
                 }}
               >
@@ -357,7 +386,12 @@ function RestDialog({ kind, c, sheet, onClose }: { kind: null | "short" | "long"
       }
       x.pactUsed = 0;
       if (kind === "long") {
-        x.hp.current = sheet.hpMax.value;
+        // the rest also lowers exhaustion: going 4 -> 3 lifts the halving of max HP
+        x.hp.current = x.exhaustion === 4
+          ? sheet.hpMax.value + sheet.hpMax.parts.filter((p) => p.label.startsWith("Истощение 4")).reduce((s, p) => s - p.value, 0)
+          : sheet.hpMax.value;
+        // PHB: temporary hit points last until depleted or until you finish a long rest
+        x.hp.temp = 0;
         x.slotsUsed = [0, 0, 0, 0, 0, 0, 0, 0, 0];
         x.deathSaves = { ok: 0, fail: 0 };
         // PHB: regain spent Hit Dice up to half of total (minimum 1)
@@ -382,7 +416,10 @@ function RestDialog({ kind, c, sheet, onClose }: { kind: null | "short" | "long"
         <p className="muted">Минимум 8 часов, не чаще раза в 24 часа. Хиты восстанавливаются полностью, возвращается половина Костей Хитов (минимум 1), все ячейки заклинаний, истощение уменьшается на 1.</p>
       )}
       <div className="faint" style={{ marginBottom: 10 }}>Восстановится: {restored.length ? restored.join(", ") : "ничего из ресурсов"}{kind === "long" ? ", хиты, ячейки заклинаний" : ""}.</div>
-      <button className="primary" style={{ width: "100%" }} onClick={apply}>Отдохнуть</button>
+      {kind === "long" && c.hp.current <= 0 && (
+        <div className="bad-box" style={{ marginBottom: 10 }}>При 0 хитов продолжительный отдых не даёт эффекта: нужно хотя бы 1 хит в начале отдыха. Сначала вылечитесь или стабилизируйтесь и восстановите 1 хит.</div>
+      )}
+      <button className="primary" style={{ width: "100%" }} disabled={kind === "long" && c.hp.current <= 0} onClick={apply}>Отдохнуть</button>
     </Modal>
   );
 }

@@ -11,6 +11,11 @@ export function Sheet({ open, onClose, children, title }: { open: boolean; onClo
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [open, onClose]);
+  // the roll toast sits above dialogs (so a roll made inside one stays clickable);
+  // an older roll left over from before must not cover the dialog's buttons
+  useEffect(() => {
+    if (open) useStore.getState().clearRoll();
+  }, [open]);
   if (!open) return null;
   return (
     <div className="overlay" onClick={onClose}>
