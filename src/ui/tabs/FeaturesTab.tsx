@@ -21,6 +21,12 @@ export function raceSummary(c: Character): string[] {
   const b: Partial<Record<string, number>> = { ...(sub?.replaceBonuses ? {} : race.bonuses) };
   for (const [k, v] of Object.entries(sub?.bonuses ?? {})) b[k] = (b[k] ?? 0) + (v ?? 0);
   if (race.bonusChoice) for (const a of c.raceBonusChoice) b[a] = (b[a] ?? 0) + race.bonusChoice.bonus;
+  // picks made inside a trait (variant human: +1 to two abilities of your choice)
+  const removed = new Set(sub?.removeTraits ?? []);
+  for (const tid of [...race.traits.filter((t) => !removed.has(t)), ...(sub?.traits ?? [])])
+    (catalog.traits[tid]?.effects ?? []).forEach((e, i) => {
+      if (e.k === "abilityChoice") for (const a of c.choices[choiceKey(tid, i)] ?? []) b[a] = (b[a] ?? 0) + e.value;
+    });
   const entries = ABILITIES.filter((a) => b[a]).map((a) => [a, b[a]!] as const);
   const out: string[] = [];
   if (entries.length === 6 && entries.every(([, v]) => v === entries[0][1])) out.push(`+${entries[0][1]} ко всем характеристикам`);

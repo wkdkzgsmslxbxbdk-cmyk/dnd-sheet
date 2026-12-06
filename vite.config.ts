@@ -13,10 +13,11 @@ function buildId(): string {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: "./",
   define: {
-    __APP_BUILD__: JSON.stringify(buildId()),
+    // the dev server serves the working copy as it is, so a commit hash read at its start would lie
+    __APP_BUILD__: JSON.stringify(command === "serve" ? "dev" : buildId()),
     __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
   },
   plugins: [
@@ -49,4 +50,4 @@ export default defineConfig({
   ],
   build: { chunkSizeWarningLimit: 4000 },
   test: { environment: "node" },
-});
+}));

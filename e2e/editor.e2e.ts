@@ -22,7 +22,7 @@ const VARIANT_MONK = {
 
 async function openEditor(page: Page) {
   await page.locator(".topbar button[aria-label='Меню']").click();
-  await expect(page.locator(".sheet")).toContainText(/Сборка \w+/);
+  await expect(page.locator(".sheet")).toContainText(/сборка/i);
   await page.getByRole("button", { name: /Редактировать/ }).click();
   await expect(page.locator(".topbar")).toContainText("Редактор");
 }
@@ -34,6 +34,8 @@ test("switching variant human → plain → variant leaves no sleeping choices",
   await seedCharacter(page, VARIANT_MONK);
   await tab(page, "Умения");
   await expect(page.locator(".card", { has: page.locator("h2", { hasText: "Черты" }) })).toContainText("Драчун");
+  // the variant's +1/+1 are picks inside its trait, the race card shows them too
+  await expect(page.locator(".card", { has: page.locator("h2", { hasText: /^Раса: Человек, / }) })).toContainText("ЛОВ +1, МДР +1");
 
   // to a plain human
   await openEditor(page);

@@ -235,6 +235,7 @@ function CharacterMenu({ c, open, onClose, onEdit }: { c: Character; open: boole
 
 /** "Сборка 923ede6 от 5 дек., 03:04" — which version is on this phone */
 export function buildLabel(): string {
+  if (__APP_BUILD__ === "dev") return "Локальная сборка (код из рабочей папки)";
   const at = new Date(__APP_BUILT_AT__);
   const when = Number.isNaN(at.getTime()) ? "" : ` от ${at.toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
   return `Сборка ${__APP_BUILD__}${when}`;

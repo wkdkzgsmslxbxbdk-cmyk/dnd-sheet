@@ -93,13 +93,14 @@ test("a game session as a level 5 monk", async ({ page }) => {
   await expect(failDots(page)).toHaveCount(2);
   await page.getByRole("button", { name: "Успехов: 1" }).click();
   await expect(okDots(page)).toHaveCount(1);
-  await page.getByRole("button", { name: "Спасбросок от смерти" }).click();
-  r = await waitRoll(page);
-  await r.getByRole("button", { name: "Закрыть" }).click();
   // a long rest at 0 HP does nothing (PHB: need at least 1 hit point)
   await page.getByRole("button", { name: "Продолжительный отдых" }).click();
   await expect(page.locator(".sheet").getByRole("button", { name: "Отдохнуть" })).toBeDisabled();
   await closeSheet(page);
+  // (rolled after the rest check: a natural 20 brings the character back with 1 HP)
+  await page.getByRole("button", { name: "Спасбросок от смерти" }).click();
+  r = await waitRoll(page);
+  await r.getByRole("button", { name: "Закрыть" }).click();
   // healed: the saves are reset
   await hpCard(page).getByRole("button", { name: "Полностью" }).click();
   expect(await hpNow(page)).toBe(38);
