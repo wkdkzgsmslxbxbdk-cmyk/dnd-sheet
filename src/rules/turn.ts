@@ -16,7 +16,7 @@ export interface Turn {
   extraActions?: number;
   /** attacks granted by a used ability, rolled from the attack list: { label: "Шквал ударов", left: 2 } */
   pool?: { label: string; left: number } | null;
-  /** uses this turn by card id (Sneak Attack: once per turn) */
+  /** uses this turn by ability key — all cards of one ability share it (Sneak Attack, Gathered Swarm: once per turn) */
   once?: Record<string, number>;
 }
 

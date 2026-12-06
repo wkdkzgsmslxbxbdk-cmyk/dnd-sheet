@@ -125,6 +125,26 @@ describe("ability-card markup", () => {
     expect(problems).toEqual([]);
   });
 
+  it("cards don't contradict themselves (one save for several effects, bare DC, a button with nothing to do)", () => {
+    const SAVE_RU: Record<string, RegExp> = {
+      // one save named: "спасбросок Ловкости", "спасброска Силы" (not "в спасбросках Силы" — that is about your own saves)
+      str: /спасброс(ок|ка|ку)\s+Сил/i, dex: /спасброс(ок|ка|ку)\s+Ловк/i, con: /спасброс(ок|ка|ку)\s+Телосл/i, int: /спасброс(ок|ка|ку)\s+Интелл/i, wis: /спасброс(ок|ка|ку)\s+Мудр/i, cha: /спасброс(ок|ка|ку)\s+Харизм/i,
+    };
+    const problems: string[] = [];
+    for (const k of Object.keys(ACTS))
+      defs(k).forEach((d, i) => {
+        const id = `${k}#${i}${d.name ? ` (${d.name})` : ""}`;
+        const text = `${d.summary} ${d.when ?? ""} ${d.save?.effect ?? ""}`;
+        const named = Object.keys(SAVE_RU).filter((a) => SAVE_RU[a].test(text));
+        // "Ловкости или ничком; Силы или толчок": several saves → several cards, one save each
+        if (d.save && named.length > 1) problems.push(`${id}: один save (${d.save.ability}), а в тексте спасброски ${named.join("+")} — разбить на карточки`);
+        if (d.save && named.length === 1 && named[0] !== d.save.ability) problems.push(`${id}: save ${d.save.ability}, а в тексте ${named[0]}`);
+        if (!d.save && named.length > 1 && d.economy !== "passive") problems.push(`${id}: в тексте спасброски ${named.join("+")} — разбить на карточки по одному спасброску`);
+        // a DC number with no save: say which save or which DC it is
+        if (!d.save && d.stats?.some((s) => /^Сл$/.test(s.label.trim()))) problems.push(`${id}: стат «Сл» без save — укажите save или подпись («Сл · спас ТЕЛ», «Сл заклинаний»)`);
+      });
+    expect(problems).toEqual([]);
+  });
   it("monk 5 gets real numbers on its cards", () => {
     const c: Character = {
       ...blankCharacter(),

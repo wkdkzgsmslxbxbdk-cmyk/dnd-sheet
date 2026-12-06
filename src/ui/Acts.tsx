@@ -38,6 +38,10 @@ export function slotsFrom(c: Character, sheet: Sheet, level: number): number {
   return n;
 }
 
+/** nothing to spend, roll or mark: a rule you apply when its condition comes up (Reckless Attack, −5/+10) */
+export const inert = (k: ActCard) =>
+  (k.economy === "none" || k.economy === "free") && !k.cost && !k.dice && !k.on && !k.attacks && !k.addsAction && !k.perTurn;
+
 /** why "Использовать" is off: only a missing resource blocks */
 export function blocked(card: ActCard, c: Character, sheet: Sheet): string | null {
   const k = card.cost;
@@ -88,7 +92,7 @@ export function applyCard(c: Character, sheet: Sheet, card: ActCard) {
     hint = spendEconomy(t, card.economy, card.name);
     if (card.attacks) t.pool = { label: card.name, left: card.attacks };
     if (card.addsAction) addAction(t);
-    if (card.perTurn) markOnce(t, card.id);
+    if (card.perTurn) markOnce(t, card.key);
   });
   const notes: string[] = [];
   if (card.save) notes.push(`Спасбросок ${abilityShort(card.save.ability)} Сл ${card.save.dc}${card.save.effect ? `: ${card.save.effect}` : ""}`);
@@ -167,9 +171,9 @@ export function Stats({ card }: { card: ActCard }) {
 export function ActCardView({ card, c, sheet, showUse = true, bookOpen = false, noBook = false }: { card: ActCard; c: Character; sheet: Sheet; showUse?: boolean; bookOpen?: boolean; noBook?: boolean }) {
   const why = blocked(card, c, sheet);
   const cost = costText(card);
-  const once = card.perTurn ? usedThisTurn(turnOf(c), card.id) >= card.perTurn : false;
+  const once = card.perTurn ? usedThisTurn(turnOf(c), card.key) >= card.perTurn : false;
   // "on hit" abilities are picked as chips in the attack roll, a separate button would do nothing useful
-  const usable = showUse && card.economy !== "passive" && !card.on;
+  const usable = showUse && card.economy !== "passive" && !card.on && !inert(card);
   return (
     <div className={`act ${card.economy}`} data-act={card.key}>
       <div className="act-head">
@@ -192,6 +196,7 @@ export function ActCardView({ card, c, sheet, showUse = true, bookOpen = false, 
           <button className="primary small" disabled={!!why} onClick={() => applyCard(c, sheet, card)}>Использовать</button>
         </div>
       )}
+      {showUse && inert(card) && <div className="act-onhit">Ничего не тратит: просто применяйте, когда выполнено условие.</div>}
       {showUse && card.on && <div className="act-onhit">Выбирается в броске атаки: после попадания появится чипом рядом с кнопкой «Урон».</div>}
       {!noBook && card.desc?.length > 0 && (
         <details className="act-book" open={bookOpen}>
@@ -208,7 +213,7 @@ export function ActRow({ card, c, sheet }: { card: ActCard; c: Character; sheet:
   const [open, setOpen] = useState(false);
   const why = blocked(card, c, sheet);
   const cost = costText(card);
-  const once = card.perTurn ? usedThisTurn(turnOf(c), card.id) >= card.perTurn : false;
+  const once = card.perTurn ? usedThisTurn(turnOf(c), card.key) >= card.perTurn : false;
   const statLine = [
     card.save ? `Сл ${card.save.dc} ${abilityShort(card.save.ability)}` : null,
     ...card.stats.filter((s) => !(card.save && /^Сл/.test(s.label))).map((s) => `${s.value} ${s.label}`),
@@ -225,6 +230,8 @@ export function ActRow({ card, c, sheet }: { card: ActCard; c: Character; sheet:
         </span>
         {card.on ? (
           <span className="pill act-onhit-pill" title="Выбирается в броске атаки после попадания">при попадании</span>
+        ) : inert(card) ? (
+          <span className="pill act-onhit-pill" title="Ничего не тратит: применяйте, когда выполнено условие">по условию</span>
         ) : (
           <button className="small" disabled={!!why} title={why ?? (once ? "уже было в этом ходу" : undefined)} onClick={() => applyCard(c, sheet, card)}>
             {once ? "Ещё раз" : "Исп."}

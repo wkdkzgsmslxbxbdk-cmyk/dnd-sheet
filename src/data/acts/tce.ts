@@ -39,7 +39,7 @@ export const TCE: ActMap = {
   },
   "artificer-spellcasting": {
     economy: "passive",
-    stats: [{ label: "Сл", value: `{${INT_DC}}` }, { label: "атака", value: "+{prof + mod.int}" }, { label: "подготовлено", value: "{max(1, mod.int + floor(clevel / 2))}" }],
+    stats: [{ label: "Сл заклинаний", value: `{${INT_DC}}` }, { label: "атака", value: "+{prof + mod.int}" }, { label: "подготовлено", value: "{max(1, mod.int + floor(clevel / 2))}" }],
     summary: "Вы колдуете через инструменты (с 2 уровня — и через предметы с инфузией) как фокусировку. Базовая характеристика — Интеллект; список подготовленных меняется после продолжительного отдыха.",
   },
   "artificer-infuse-item": {
@@ -61,7 +61,7 @@ export const TCE: ActMap = {
   "artificer-spell-storing-item": {
     economy: "action",
     cost: { res: "spell-storing-item" },
-    stats: [{ label: "раз", value: "{2 * max(1, mod.int)}" }, { label: "Сл", value: `{${INT_DC}}` }],
+    stats: [{ label: "раз", value: "{2 * max(1, mod.int)}" }, { label: "Сл заклинаний", value: `{${INT_DC}}` }],
     summary: "После продолжительного отдыха вы сохраняете в оружии или фокусировке заклинание изобретателя 1–2 уровня со временем накладывания 1 действие. Держащий предмет выпускает его действием, используя вашу базовую характеристику.",
   },
   "artificer-magic-item-savant": { economy: "passive", stats: [{ label: "настройка", value: "5" }], summary: "Настройка на пять магических предметов; требования класса, расы, заклинаний и уровня при настройке и использовании предметов игнорируются." },
@@ -332,7 +332,7 @@ export const TCE: ActMap = {
     economy: "none",
     when: "вы впадаете в ярость",
     dice: { expr: "1к8", kind: "check", label: "Всплеск дикости" },
-    stats: [{ label: "Сл", value: `{${CON_DC}}` }, { label: "таблица", value: "к8" }],
+    stats: [{ label: "Сл всплеска", value: `{${CON_DC}}` }, { label: "таблица", value: "к8" }],
     summary: "Бросок к8 по таблице: щупальца, телепортация, взрывающийся дух, метательное оружие, ответный силовой урон, +1 к КД вам и союзникам, труднопроходимая земля для врагов или луч света. Большинство эффектов длится до конца ярости.",
   },
   "path-of-wild-magic-bolstering-magic": { economy: "action", cost: { res: "path-of-wild-magic-bolstering-magic" }, range: "касание", summary: "Существо на 10 минут добавляет к3 к броскам атаки и проверкам — либо восстанавливает ячейку уровня не выше выпавшего на к3 (это — раз до продолжительного отдыха)." },
@@ -674,7 +674,7 @@ export const TCE: ActMap = {
   "rune-knight-bonus-proficiencies": { economy: "passive", summary: "Владение инструментами кузнеца и Великаний язык." },
   "rune-knight-rune-carver": {
     economy: "passive",
-    stats: [{ label: "рун", value: "{2 + (clevel >= 7) + (clevel >= 10) + (clevel >= 15)}" }, { label: "Сл", value: `{${CON_DC}}` }],
+    stats: [{ label: "рун", value: "{2 + (clevel >= 7) + (clevel >= 10) + (clevel >= 15)}" }, { label: "Сл рун", value: `{${CON_DC}}` }],
     summary: "После продолжительного отдыха наносите известные руны на разные предметы. Каждая даёт постоянное преимущество и пробуждается раз до отдыха (с 15 уровня — дважды).",
   },
   "rune-knight-giants-might": {

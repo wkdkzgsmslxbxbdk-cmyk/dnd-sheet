@@ -334,7 +334,7 @@ function RollToast() {
           <div className="riders">
             <div className="faint">При попадании можно добавить:</div>
             <div className="chips">
-              {r.riders.map((x) => {
+              {r.riders.filter((x) => !x.critOnly || r.crit).map((x) => {
                 const on = picked.rid === r.id && picked.ids.includes(x.id);
                 return (
                   <button

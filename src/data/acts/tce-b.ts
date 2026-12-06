@@ -304,16 +304,38 @@ export const TCE_B: ActMap = {
   },
 
   // ---------------- Swarmkeeper ----------------
-  "swarmkeeper-gathered-swarm": {
-    economy: "none",
-    perTurn: 1,
-    on: "hit",
-    when: "сразу после попадания атакой по существу, в свой ход",
-    save: { ability: "str", dc: RANGER_DC, effect: "провал: рой сдвигает на 15 фт" },
-    dice: { expr: "1к{6 + 2 * (clevel >= 11)}", kind: "damage", type: "колющий", label: "Собранный рой" },
-    stats: [{ label: "урон", value: "1к{6 + 2 * (clevel >= 11)}" }, { label: "Сл", value: `{${RANGER_DC}}` }],
-    summary: "Одно на выбор: цель получает колющий урон; цель проходит спасбросок Силы, иначе рой сдвигает её на 15 фт по горизонтали; рой сдвигает вас на 5 фт.",
-  },
+  // one of three effects, once per turn: three chips in the attack roll sharing the once-per-turn limit
+  "swarmkeeper-gathered-swarm": [
+    {
+      name: "Рой: урон",
+      economy: "none",
+      perTurn: 1,
+      on: "hit",
+      when: "сразу после попадания атакой по существу, в свой ход; один эффект роя за ход",
+      dice: { expr: "1к{6 + 2 * (clevel >= 11)}", kind: "damage", type: "колющий", label: "Собранный рой" },
+      stats: [{ label: "урон", value: "1к{6 + 2 * (clevel >= 11)}" }],
+      summary: "Рой наносит цели дополнительный колющий урон.",
+    },
+    {
+      name: "Рой: сдвинуть цель",
+      economy: "none",
+      perTurn: 1,
+      on: "hit",
+      when: "сразу после попадания атакой по существу, в свой ход; один эффект роя за ход",
+      save: { ability: "str", dc: RANGER_DC, effect: "провал: рой сдвигает её на 15 фт по горизонтали" },
+      stats: [{ label: "сдвиг", value: "15 фт" }],
+      summary: "Цель совершает спасбросок Силы, иначе рой сдвигает её на 15 фт по горизонтали в выбранном вами направлении.",
+    },
+    {
+      name: "Рой: сдвинуть себя",
+      economy: "none",
+      perTurn: 1,
+      on: "hit",
+      when: "сразу после попадания атакой по существу, в свой ход; один эффект роя за ход",
+      stats: [{ label: "сдвиг", value: "5 фт" }],
+      summary: "Рой переносит вас на 5 фт по горизонтали в свободное место.",
+    },
+  ],
   "swarmkeeper-swarmkeeper-magic": { economy: "passive", summary: "Волшебная рука в виде роя духов и дополнительные заклинания следопыта сверх известных: огонь фей, паутина, газообразная форма, магический глаз, нашествие насекомых." },
   "swarmkeeper-writhing-tide": { economy: "bonus", cost: { res: "swarmkeeper-writhing-tide" }, duration: "1 минута", stats: [{ label: "полёт", value: "10 фт" }], summary: "Вы получаете скорость полёта и можете парить; эффект кончается раньше, если вы недееспособны." },
   "swarmkeeper-mighty-swarm": { economy: "passive", summary: "Урон роя — 1к8; провалившего спасбросок рой ещё и сбивает с ног; перемещённый роем, вы получаете укрытие наполовину до начала вашего хода." },

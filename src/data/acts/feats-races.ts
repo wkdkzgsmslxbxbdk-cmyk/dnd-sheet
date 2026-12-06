@@ -49,7 +49,7 @@ export const FEATS_RACES: ActMap = {
     economy: "action",
     cost: { res: "breath-weapon" },
     dice: { expr: BREATH_DICE, kind: "damage", label: "Оружие дыхания" },
-    stats: [{ label: "Сл", value: `{${BREATH_DC}}` }, { label: "урон", value: BREATH_DICE }],
+    stats: [{ label: "Сл · спас по наследию", value: `{${BREATH_DC}}` }, { label: "урон", value: BREATH_DICE }],
     summary: "Выдох разрушительной энергии: существа в области проходят спасбросок — провал даёт полный урон, успех половину. Форма, спасбросок и вид урона зависят от драконьего наследия.",
   },
   "trait:damage-resistance": { economy: "passive", summary: "Сопротивление виду урона вашего драконьего наследия." },
@@ -333,7 +333,7 @@ export const FEATS_RACES: ActMap = {
     economy: "none",
     uses: { max: 1, reset: "short" },
     when: "вы применяете приём",
-    stats: [{ label: "кость", value: "к6" }, { label: "Сл", value: "{8 + prof + max(mod.str, mod.dex)}" }],
+    stats: [{ label: "кость", value: "к6" }, { label: "Сл приёмов", value: "{8 + prof + max(mod.str, mod.dex)}" }],
     summary: "Вы знаете два приёма Мастера боевых искусств и получаете кость превосходства к6; она восстанавливается после короткого или продолжительного отдыха.",
   },
   "feat:inspiring-leader": {

@@ -348,7 +348,7 @@ export const XGE_SCAG: ActMap = {
 
   // ---------------- fighter: Arcane Archer ----------------
   "arcane-archer-arcane-archer-lore": { economy: "passive", summary: "Владение Магией или Природой и заговор «Фокусы» или «Искусство друидов»." },
-  "arcane-archer-arcane-shot": { economy: "passive", stats: [{ label: "Сл", value: `{${SHOT_DC}}` }, { label: "вариантов", value: "{2 + (clevel >= 7) + (clevel >= 10) + (clevel >= 15) + (clevel >= 18)}" }], summary: "Раз в ход в действии Атака применяете к стреле из лука один известный вариант, решая после попадания. Два использования на короткий отдых." },
+  "arcane-archer-arcane-shot": { economy: "passive", stats: [{ label: "Сл выстрелов", value: `{${SHOT_DC}}` }, { label: "вариантов", value: "{2 + (clevel >= 7) + (clevel >= 10) + (clevel >= 15) + (clevel >= 18)}" }], summary: "Раз в ход в действии Атака применяете к стреле из лука один известный вариант, решая после попадания. Два использования на короткий отдых." },
   "arcane-archer-magic-arrow": { economy: "passive", summary: "Немагическая стрела из лука может стать магической до попадания или промаха." },
   "arcane-archer-curving-shot": { economy: "bonus", when: "вы промахнулись магической стрелой", summary: "Перебрасываете бросок атаки по другой цели в 60 фт от первой." },
   "arcane-archer-ever-ready-shot": { economy: "passive", summary: "Если при броске инициативы использований Магического выстрела нет, одно восстанавливается." },
@@ -443,7 +443,7 @@ export const XGE_SCAG: ActMap = {
   },
   "samurai-elegant-courtier": { economy: "passive", stats: [{ label: "Убеждение", value: "+{mod.wis}" }], summary: "Мудрость добавляется к Убеждению; владение спасбросками Мудрости (или Интеллекта / Харизмы)." },
   "samurai-tireless-spirit": { economy: "passive", summary: "Если при броске инициативы использований Боевого духа нет, одно восстанавливается." },
-  "samurai-rapid-strike": { economy: "none", perTurn: 1, when: "на своём ходу вы атакуете с преимуществом", summary: "Отказываетесь от преимущества и совершаете ещё одну атаку оружием по этой цели." },
+  "samurai-rapid-strike": { economy: "none", perTurn: 1, attacks: 1, when: "на своём ходу вы атакуете с преимуществом", summary: "Отказываетесь от преимущества и совершаете ещё одну атаку оружием по этой цели." },
   "samurai-strength-before-death": { economy: "reaction", cost: { res: "samurai-strength-before-death" }, when: "урон опустил ваши хиты до 0, но не убил", summary: "Сразу совершаете дополнительный ход. Урон в этот ход — провал спасброска от смерти; в конце хода с 0 хитов вы теряете сознание." },
 
   // ---------------- monk: Long Death (SCAG) ----------------
@@ -613,7 +613,7 @@ export const XGE_SCAG: ActMap = {
   ],
   "gloom-stalker-umbral-sight": { economy: "passive", stats: [{ label: "тёмное зрение", value: "60 фт" }], summary: "Тёмное зрение (или +30 фт к расовому). Во тьме вы невидимы для тех, кто видит вас только тёмным зрением." },
   "gloom-stalker-iron-mind": { economy: "passive", summary: "Владение спасбросками Мудрости (или Интеллекта / Харизмы)." },
-  "gloom-stalker-stalkers-flurry": { economy: "none", perTurn: 1, when: "вы промахнулись атакой оружием", summary: "Ещё одна атака оружием в рамках того же действия." },
+  "gloom-stalker-stalkers-flurry": { economy: "none", perTurn: 1, attacks: 1, when: "вы промахнулись атакой оружием", summary: "Ещё одна атака оружием в рамках того же действия." },
   "gloom-stalker-shadowy-dodge": { economy: "reaction", when: "вас атакуют без преимущества, до результата", summary: "Бросок атаки совершается с помехой." },
 
   // ---------------- ranger: Monster Slayer ----------------
@@ -677,7 +677,7 @@ export const XGE_SCAG: ActMap = {
     { economy: "passive", stats: [{ label: "тёмное зрение", value: "120 фт" }], summary: "Вы видите в темноте." },
     { name: "Глаза тьмы: тьма", economy: "action", cost: { res: "sorcery-points", n: 2 }, min: 3, summary: "Накладываете тьму за очки чародейства (или ячейкой) и видите сквозь неё." },
   ],
-  "shadow-magic-strength-of-the-grave": { economy: "none", cost: { res: "shadow-magic-strength-of-the-grave" }, when: "урон опустил ваши хиты до 0 (не излучение и не крит)", stats: [{ label: "Сл", value: "5 + урон" }], summary: "Спасбросок Харизмы: при успехе у вас остаётся 1 хит." },
+  "shadow-magic-strength-of-the-grave": { economy: "none", cost: { res: "shadow-magic-strength-of-the-grave" }, when: "урон опустил ваши хиты до 0 (не излучение и не крит)", stats: [{ label: "Сл · спас ХАР", value: "5 + урон" }], summary: "Спасбросок Харизмы: при успехе у вас остаётся 1 хит." },
   "shadow-magic-hound-of-ill-omen": { economy: "bonus", cost: { res: "sorcery-points", n: 3 }, range: "120 фт", duration: "5 минут", stats: [{ label: "врем. хиты гончей", value: "{floor(clevel / 2)}" }], summary: "Гончая-лютый волк преследует цель. Пока гончая рядом с целью, та проходит спасброски от ваших заклинаний с помехой." },
   "shadow-magic-shadow-walk": { economy: "bonus", when: "вы в тусклом свете или темноте", range: "120 фт", summary: "Телепортируетесь в видимое место, тоже в тусклом свете или темноте." },
   "shadow-magic-umbral-form": { economy: "bonus", cost: { res: "sorcery-points", n: 6 }, duration: "1 минута", summary: "Сопротивление всему урону, кроме силового поля и излучения; проходите сквозь существ и предметы." },
@@ -704,7 +704,7 @@ export const XGE_SCAG: ActMap = {
   ],
 
   // ---------------- warlock: Undying (SCAG) ----------------
-  "undying-among-the-dead": { economy: "passive", stats: [{ label: "Сл", value: `{${CHA_DC}}` }], summary: "«Уход за умирающим», преимущество против болезней. Нежить, целящаяся в вас, проходит спасбросок Мудрости или выбирает другую цель." },
+  "undying-among-the-dead": { economy: "passive", stats: [{ label: "Сл · спас МДР", value: `{${CHA_DC}}` }], summary: "«Уход за умирающим», преимущество против болезней. Нежить, целящаяся в вас, проходит спасбросок Мудрости или выбирает другую цель." },
   "undying-defy-death": { economy: "none", cost: { res: "undying-defy-death" }, when: "успешный спасбросок от смерти или стабилизация «уходом за умирающим»", dice: { expr: "1к8 + {max(1, mod.con)}", kind: "heal", label: "Отринув смерть" }, stats: [{ label: "лечение", value: "1к8 + {max(1, mod.con)}" }], summary: "Вы восстанавливаете хиты." },
   "undying-undying-nature": { economy: "passive", summary: "Не нужны воздух, еда, питьё и сон; стареете в 10 раз медленнее и не поддаётесь магическому старению." },
   "undying-indestructible-life": { economy: "bonus", cost: { res: "undying-indestructible-life" }, dice: { expr: "1к8 + {clevel}", kind: "heal", label: "Нерушимая жизнь" }, stats: [{ label: "лечение", value: "1к8 + {clevel}" }], summary: "Восстанавливаете хиты; приложенная отрубленная часть тела прирастает." },

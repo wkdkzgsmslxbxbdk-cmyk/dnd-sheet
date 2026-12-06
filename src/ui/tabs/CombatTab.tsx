@@ -116,8 +116,8 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
       note,
       riders: riders.map((k) => {
         const why = blocked(k, c, sheet);
-        const once = k.perTurn ? usedThisTurn(t, k.id) >= k.perTurn : false;
-        return { id: k.id, label: k.name, sub: why ?? (once ? "уже было в этом ходу" : [k.dice?.text, costText(k)?.replace(/ · .*$/, ""), k.save ? `спас ${abilityShort(k.save.ability)}` : null].filter(Boolean).join(", ")), disabled: !!why || once };
+        const once = k.perTurn ? usedThisTurn(t, k.key) >= k.perTurn : false;
+        return { id: k.id, critOnly: /^критическ/i.test(k.when ?? ""), label: k.name, sub: why ?? (once ? "уже было в этом ходу" : [k.dice?.text, costText(k)?.replace(/ · .*$/, ""), k.save ? `спас ${abilityShort(k.save.ability)}` : null].filter(Boolean).join(", ")), disabled: !!why || once };
       }),
       onHit: {
         label: "Урон",
@@ -132,7 +132,7 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
               for (const k of chosen) {
                 const what = spendCost(x, sheet, k);
                 if (what) spent.push(what);
-                if (k.perTurn) markOnce(tt, k.id);
+                if (k.perTurn) markOnce(tt, k.key);
                 spendEconomy(tt, k.economy, k.name);
               }
             });

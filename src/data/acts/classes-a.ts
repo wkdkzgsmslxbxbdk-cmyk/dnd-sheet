@@ -47,7 +47,7 @@ const destroyUndead = (cr: string, max?: number) => ({
 
 const channelDivinityCleric = (max?: number) => ({
   economy: "passive" as const,
-  stats: [{ label: "заряды", value: "{cs.cleric.channel_divinity_charges}" }, { label: "Сл", value: `{${CLERIC_DC}}` }],
+  stats: [{ label: "заряды", value: "{cs.cleric.channel_divinity_charges}" }, { label: "Сл канала", value: `{${CLERIC_DC}}` }],
   summary: "Направляете силу божества: Изгнание нежити или эффект домена. Заряды восстанавливаются после короткого или продолжительного отдыха; Сл спасбросков — Сл ваших заклинаний жреца.",
   ...(max ? { max } : {}),
 });
@@ -429,7 +429,7 @@ export const CLASSES_A: ActMap = {
   },
   "divine-health": { economy: "passive", summary: "Вы невосприимчивы к болезням." },
   "oath-spells": { economy: "passive", summary: "Заклинания клятвы всегда подготовлены, не входят в число подготавливаемых и считаются для вас заклинаниями паладина." },
-  "channel-divinity": { economy: "passive", stats: [{ label: "Сл", value: `{${PALADIN_DC}}` }], summary: "Варианты Божественного канала даёт клятва; один раз между короткими или продолжительными отдыхами. Сл спасбросков — Сл ваших заклинаний паладина." },
+  "channel-divinity": { economy: "passive", stats: [{ label: "Сл канала", value: `{${PALADIN_DC}}` }], summary: "Варианты Божественного канала даёт клятва; один раз между короткими или продолжительными отдыхами. Сл спасбросков — Сл ваших заклинаний паладина." },
   "paladin-extra-attack": { economy: "passive", stats: [{ label: "атаки", value: "{attacks}" }], summary: "Действием Атака вы атакуете дважды." },
   "aura-of-protection": { economy: "passive", area: AURA, stats: [{ label: "к спасброскам", value: "+{max(1, mod.cha)}" }], summary: "Вы и союзники в ауре добавляете модификатор Харизмы (минимум +1) к спасброскам, пока вы в сознании." },
   "aura-of-courage": { economy: "passive", area: AURA, summary: "Вы и союзники в ауре не можете быть испуганы, пока вы в сознании." },
@@ -468,8 +468,8 @@ export const CLASSES_A: ActMap = {
     economy: "action",
     cost: { res: "channel-divinity-paladin" },
     range: "10 фт",
-    save: { ability: "str", dc: PALADIN_DC, effect: "Сила или Ловкость на выбор цели; провал: опутана" },
-    stats: [{ label: "Сл", value: `{${PALADIN_DC}}` }],
+    // the target picks Strength or Dexterity: no single save ability to show
+    stats: [{ label: "Сл · спас СИЛ или ЛОВ", value: `{${PALADIN_DC}}` }],
     summary: "Призрачные лозы опутывают видимое существо, если оно провалит спасбросок Силы или Ловкости. Спасбросок повторяется в конце каждого его хода.",
   },
   "ancients-turn-the-faithless": {

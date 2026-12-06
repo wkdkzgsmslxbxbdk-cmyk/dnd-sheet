@@ -191,7 +191,7 @@ export const CLASSES_B: ActMap = {
   // ================= fighter: Eldritch Knight =================
   "eldritch-knight-spellcasting": {
     economy: "passive",
-    stats: [{ label: "Сл", value: `{${WIZARD_DC}}` }, { label: "атака", value: "+{prof + mod.int}" }],
+    stats: [{ label: "Сл заклинаний", value: `{${WIZARD_DC}}` }, { label: "атака", value: "+{prof + mod.int}" }],
     summary: "Заклинания волшебника на Интеллекте, в основном Воплощения и Ограждения. Книги нет, ячейки восстанавливаются после продолжительного отдыха.",
   },
   "eldritch-knight-weapon-bond": {
@@ -297,7 +297,7 @@ export const CLASSES_B: ActMap = {
   "hide-in-plain-sight": { economy: "passive", stats: [{ label: "Скрытность", value: "+10" }], summary: "Минута на маскировку из природных материалов — и, прижавшись к стене или дереву, вы получаете +10 к Скрытности, пока не двигаетесь и не действуете." },
   vanish: { economy: "bonus", summary: "Засада бонусным действием. Вас нельзя выследить немагическими средствами, если вы сами не оставите след." },
   "feral-senses": { economy: "passive", stats: [{ label: "чувство", value: "30 фт" }], summary: "Невидимость цели не даёт помехи на ваши атаки. Вы знаете, где невидимые существа в 30 фт, если они не спрятались, а вы не ослеплены и не оглохли." },
-  "foe-slayer": { economy: "none", perTurn: 1, when: "атака по избранному врагу", stats: [{ label: "бонус", value: "+{mod.wis}" }], summary: "Модификатор Мудрости к броску атаки или урона — до или после броска, но до его последствий." },
+  "foe-slayer": { economy: "none", perTurn: 1, on: "hit-weapon", dice: { expr: "{max(0, mod.wis)}", kind: "damage", label: "Убийца врагов" }, when: "атака по избранному врагу", stats: [{ label: "бонус", value: "+{mod.wis}" }], summary: "Модификатор Мудрости к броску атаки или урона — до или после броска, но до его последствий." },
   // Hunter
   "hunters-prey-colossus-slayer": {
     economy: "none",
@@ -309,7 +309,7 @@ export const CLASSES_B: ActMap = {
     summary: "Дополнительный урон раненой цели, один раз за ход.",
   },
   "hunters-prey-giant-killer": { economy: "reaction", when: "Большое или крупнее существо в 5 фт от вас атаковало вас", summary: "Сразу после его атаки вы атакуете его, если видите." },
-  "hunters-prey-horde-breaker": { economy: "none", perTurn: 1, when: "вы совершили атаку оружием", summary: "Ещё одна атака тем же оружием по другому существу в 5 фт от первой цели и в пределах дистанции оружия." },
+  "hunters-prey-horde-breaker": { economy: "none", perTurn: 1, attacks: 1, when: "вы совершили атаку оружием", summary: "Ещё одна атака тем же оружием по другому существу в 5 фт от первой цели и в пределах дистанции оружия." },
   "defensive-tactics-escape-the-horde": { economy: "passive", summary: "Провоцированные атаки по вам совершаются с помехой." },
   "defensive-tactics-multiattack-defense": { economy: "passive", stats: [{ label: "КД", value: "+4" }], summary: "Когда существо попадает по вам, все его следующие атаки по вам до конца хода идут против КД + 4." },
   "defensive-tactics-steel-will": { economy: "passive", summary: "Преимущество на спасброски от испуга." },
@@ -344,7 +344,7 @@ export const CLASSES_B: ActMap = {
   // Arcane Trickster
   "arcane-trickster-spellcasting": {
     economy: "passive",
-    stats: [{ label: "Сл", value: `{${WIZARD_DC}}` }, { label: "атака", value: "+{prof + mod.int}" }],
+    stats: [{ label: "Сл заклинаний", value: `{${WIZARD_DC}}` }, { label: "атака", value: "+{prof + mod.int}" }],
     summary: "Заклинания волшебника на Интеллекте, в основном Иллюзии и Очарования. Знаете заговор волшебная рука; ячейки восстанавливаются после продолжительного отдыха.",
   },
   "arcane-trickster-mage-hand-legerdemain": { economy: "bonus", summary: "Невидимой волшебной рукой кладёте и достаёте предметы из чужих контейнеров, вскрываете замки и обезвреживаете ловушки. Управлять рукой можно Хитрым действием." },
@@ -354,7 +354,7 @@ export const CLASSES_B: ActMap = {
     economy: "reaction",
     cost: { res: "arcane-trickster-spell-thief" },
     when: "существо накладывает заклинание на вас или задевает вас областью",
-    stats: [{ label: "Сл", value: `{${WIZARD_DC}}` }, { label: "срок", value: "8 часов" }],
+    stats: [{ label: "Сл заклинаний", value: `{${WIZARD_DC}}` }, { label: "срок", value: "8 часов" }],
     summary: "Спасбросок его базовой характеристики: при провале заклинание на вас не действует, и на 8 часов оно ваше, а он не может его использовать (1+ уровня, если у вас есть такие ячейки).",
   },
 
