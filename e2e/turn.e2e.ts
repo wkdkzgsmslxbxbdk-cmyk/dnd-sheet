@@ -39,7 +39,12 @@ const ROGUE = {
 
 /** d20 always 13: no natural 1 hiding the chips, no crit changing the numbers */
 async function steadyDice(page: Page) {
+  // dice use crypto.getRandomValues: pin it (0.6 of the range → d20 = 13)
   await page.addInitScript(() => {
+    crypto.getRandomValues = (<T extends ArrayBufferView | null>(a: T): T => {
+      if (a instanceof Uint32Array) a.fill(Math.floor(0.6 * 2 ** 32));
+      return a;
+    }) as typeof crypto.getRandomValues;
     Math.random = () => 0.6;
   });
 }
@@ -82,6 +87,11 @@ test("monk: Attack ×2 → Flurry → Stunning Strike chip → new turn, with un
   await expect(slot(page, "Бонусное")).toContainText("Шквал ударов");
   await expect(page.locator(".turn .info-box")).toContainText("осталось 2 удара");
   await expect(page.locator('.act-row[data-act="flurry-of-blows"]')).toContainText("1 ци · 4/5");
+  // the bonus action is spent: other bonus abilities are off and say why; the action is spent too
+  const patient = page.locator('.act-row[data-act="patient-defense"]');
+  await expect(patient.locator("button")).toBeDisabled();
+  await expect(patient).toContainText("бонусное уже потрачено: Шквал ударов");
+  await expect(page.locator('.act-row[data-act="flurry-of-blows"] button')).toBeDisabled();
 
   const flurry = await attackWith(page, "Безоружный удар");
   await expect(flurry).toContainText("Шквал ударов: бонусная атака");
@@ -140,7 +150,7 @@ test("fighter: Attack ×2 → Action Surge → Attack again", async ({ page }) =
   await expect(box).toContainText("Атака 1 из 2");
   await expect(box).not.toContainText("уже сделаны");
   await closeRoll(page);
-  await expect(slot(page, "Действие")).toContainText("Атака, Атака 1/2");
+  await expect(slot(page, "Действие")).toContainText("Атака ×2 1/2");
   // no surge left: the button is off
   await expect(page.locator('.act-row[data-act="action-surge-1-use"] button')).toBeDisabled();
   // Second Wind heals yourself with one more tap

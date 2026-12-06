@@ -11,7 +11,7 @@ import { Hint, Sheet as Modal, RulesText, plural, srcLabel, useExplain, Untransl
 import { rollCheck, rollDamage } from "../roll";
 import { bookLabel } from "./FeaturesTab";
 import { spellEconomy } from "../../rules/acts";
-import { spendEconomy, turnMut } from "../../rules/turn";
+import { economyBlocked, spendEconomy, turnMut, turnOf } from "../../rules/turn";
 
 const LEVEL_NAME = (l: number) => (l === 0 ? "Заговоры" : `${l} уровень`);
 const PREPARE_ALL = new Set(["cleric", "druid", "paladin"]); // prepare from the whole class list
@@ -239,7 +239,10 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
   // racial / feat spells "once per long rest" are tracked as a resource
   const res = l.resourceId ? sheet.resources.find((x) => x.id === l.resourceId) : undefined;
   const resLeft = res ? (res.unlimited ? Infinity : res.max - res.used) : Infinity;
-  const canCast = l.resourceId ? resLeft > 0 : sp.level === 0 || usePact || slotsLeft(r.slot) > 0;
+  // the turn screen: a spent action / bonus action / reaction blocks spells cast with it
+  const spentSlot = economyBlocked(turnOf(c), spellEconomy(sp.cast).economy);
+  const hasResource = l.resourceId ? resLeft > 0 : sp.level === 0 || usePact || slotsLeft(r.slot) > 0;
+  const canCast = hasResource && !spentSlot;
   const ac = Number(targetAc) || 0;
   // Eldritch Blast, Scorching Ray: every beam / ray is its own attack roll, a crit doubles only that beam
   const beams = r.attack && r.effects[0]?.kind === "damage" && r.effects[0].count > 1 ? r.effects[0].count : 1;
@@ -348,7 +351,7 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
       ))}
 
       <button className="primary" style={{ width: "100%", marginBottom: 12 }} disabled={!canCast} onClick={() => { cast(); onClose(); }}>
-        {l.resourceId ? (canCast ? "Наложить (особенность расы)" : "Уже использовано до отдыха") : sp.level === 0 ? "Наложить" : canCast ? `Наложить, ячейка ${r.slot} уровня${usePact ? " (договор)" : ""}` : `Нет ячеек ${r.slot} уровня`}
+        {spentSlot && hasResource ? `Нельзя: ${spentSlot}` : l.resourceId ? (canCast ? "Наложить (особенность расы)" : "Уже использовано до отдыха") : sp.level === 0 ? "Наложить" : canCast ? `Наложить, ячейка ${r.slot} уровня${usePact ? " (договор)" : ""}` : `Нет ячеек ${r.slot} уровня`}
         {sp.conc ? " · концентрация" : ""}
       </button>
 

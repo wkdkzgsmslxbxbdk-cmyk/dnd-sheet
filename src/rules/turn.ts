@@ -1,7 +1,7 @@
 // The current turn: what the action, bonus action and reaction went to, how many attacks of the
 // Attack action are made, bonus attacks granted by abilities (Flurry of Blows: 2) and "once per turn"
-// uses (Sneak Attack). Soft by design: nothing is blocked here, the functions only say what clashes,
-// the UI shows that as a hint. Only a missing resource disables a button.
+// uses (Sneak Attack). A spent slot blocks abilities and spells of that economy (economyBlocked);
+// tapping the slot in the turn strip frees it when the player made a mistake.
 
 import type { Character } from "./character";
 import type { Economy } from "./acts";
@@ -64,10 +64,28 @@ export function spendEconomy(t: Turn, economy: Economy, label: string): string |
 }
 
 /**
+ * The slot is already spent this turn: an action (unless Action Surge gave one more), the bonus
+ * action, the reaction. Free it by tapping the slot in the turn strip or with «Новый ход».
+ */
+export function economyBlocked(t: Turn, economy: Economy): string | null {
+  if (economy === "action" && t.action && !((t.extraActions ?? 0) > 0)) return `действие уже потрачено: ${spentLabel(t.action)}`;
+  if (economy === "bonus" && t.bonus) return `бонусное уже потрачено: ${spentLabel(t.bonus)}`;
+  if (economy === "reaction" && t.reaction) return `реакция уже потрачена: ${spentLabel(t.reaction)}`;
+  return null;
+}
+
+/** "Атака, Атака, Рывок" → "Атака ×2, Рывок" (what a slot went to, repeats counted) */
+export function spentLabel(s: string): string {
+  const n = new Map<string, number>();
+  for (const x of s.split(", ")) n.set(x, (n.get(x) ?? 0) + 1);
+  return [...n].map(([x, k]) => (k > 1 ? `${x} ×${k}` : x)).join(", ");
+}
+
+/**
  * One attack roll from the attack list. Takes, in order: an attack of the Attack action already
  * started, a granted bonus attack (Flurry of Blows), or starts the Attack action.
  */
-export function attackStep(t: Turn, perAction: number): { from: "action" | "pool"; n: number; of: number; hint: string | null } {
+export function attackStep(t: Turn, perAction: number): { from: "action" | "pool" | "none"; n: number; of: number; hint: string | null } {
   const inAttack = t.action === ATTACK_ACTION || t.action?.endsWith(`, ${ATTACK_ACTION}`);
   if (inAttack && (t.attacks ?? 0) < perAction) {
     t.attacks = (t.attacks ?? 0) + 1;
@@ -88,12 +106,13 @@ export function attackStep(t: Turn, perAction: number): { from: "action" | "pool
     t.attacks = 1;
     return { from: "action", n: 1, of: perAction, hint: null };
   }
-  t.attacks = (t.attacks ?? 0) + 1;
+  // the action is spent and no granted attacks are left: the roll is outside the turn
+  // (an opportunity attack, a readied attack) and changes nothing in it
   return {
-    from: "action",
-    n: t.attacks,
+    from: "none",
+    n: 0,
     of: perAction,
-    hint: inAttack ? `все атаки действия Атака (${perAction}) уже сделаны` : `действие уже ушло на «${t.action}»`,
+    hint: inAttack ? `все атаки действия Атака (${perAction}) уже сделаны` : `действие уже потрачено: ${t.action}`,
   };
 }
 

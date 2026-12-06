@@ -6,7 +6,7 @@ import type { Character } from "../rules/character";
 import type { Sheet } from "../rules/derive";
 import { abilityShort } from "../rules/derive";
 import { ECONOMY_RU, type ActCard, type Economy } from "../rules/acts";
-import { addAction, markOnce, spendEconomy, turnMut, turnOf, usedThisTurn } from "../rules/turn";
+import { addAction, economyBlocked, markOnce, spendEconomy, turnMut, turnOf, usedThisTurn } from "../rules/turn";
 import { useStore } from "../state/store";
 import { RulesText, Sheet as Modal, srcLabel } from "./common";
 import { rollDamage } from "./roll";
@@ -42,8 +42,10 @@ export function slotsFrom(c: Character, sheet: Sheet, level: number): number {
 export const inert = (k: ActCard) =>
   (k.economy === "none" || k.economy === "free") && !k.cost && !k.dice && !k.on && !k.attacks && !k.addsAction && !k.perTurn;
 
-/** why "Использовать" is off: only a missing resource blocks */
+/** why "Использовать" is off: the action / bonus action / reaction is spent, or the resource ran out */
 export function blocked(card: ActCard, c: Character, sheet: Sheet): string | null {
+  const spent = economyBlocked(turnOf(c), card.economy);
+  if (spent) return spent;
   const k = card.cost;
   if (!k) return null;
   if ("slot" in k) return slotsFrom(c, sheet, k.slot) > 0 ? null : `нет ячеек ${k.slot}+ уровня`;
@@ -226,7 +228,7 @@ export function ActRow({ card, c, sheet }: { card: ActCard; c: Character; sheet:
         <span className="grow tap" style={{ minWidth: 0, cursor: "pointer" }} onClick={() => setOpen(true)}>
           <b>{card.name}</b> {cost && <span className={`pill ${why ? "bad" : "accent"}`}>{cost}</span>}
           {statLine && <div className="act-line">{statLine}</div>}
-          <div className="faint act-short">{card.when ? `${card.when}. ` : ""}{card.summary}</div>
+          {why ? <div className="act-why">{why}</div> : <div className="faint act-short">{card.when ? `${card.when}. ` : ""}{card.summary}</div>}
         </span>
         {card.on ? (
           <span className="pill act-onhit-pill" title="Выбирается в броске атаки после попадания">при попадании</span>

@@ -391,3 +391,5 @@ h2 .eco.small { margin-right: 4px; position: relative; top: -2px; }
 .act-passive-list .li { cursor: pointer; }
 .act-onhit { margin-top: 8px; font-size: 13px; color: var(--accent-text); background: var(--accent-bg); border-radius: 10px; padding: 6px 10px; }
 .act-onhit-pill { flex: none; align-self: center; white-space: nowrap; }
+.act-why { font-size: 12px; color: var(--warn); margin-top: 1px; }
+.act-row.off > .eco { opacity: 0.45; }

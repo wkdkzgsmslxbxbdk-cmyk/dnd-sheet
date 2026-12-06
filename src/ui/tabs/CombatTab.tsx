@@ -4,7 +4,7 @@ import type { AttackInfo, Sheet } from "../../rules/derive";
 import { abilityShort } from "../../rules/derive";
 import { actCards, spellEconomy, type ActCard, type Economy, type OnHit } from "../../rules/acts";
 import { ACTS } from "../../data/acts";
-import { ATTACK_ACTION, attackStep, markOnce, newTurn, spendEconomy, turnMut, turnOf, usedThisTurn, type Turn } from "../../rules/turn";
+import { ATTACK_ACTION, attackStep, markOnce, newTurn, spendEconomy, spentLabel, turnMut, turnOf, usedThisTurn, type Turn } from "../../rules/turn";
 import { ActRow, blocked, costText, EcoBadge, restore, spendCost } from "../Acts";
 import { listedSpells, SpellCard, type ListedSpell } from "./MagicTab";
 import { catalog, conditionById, damageTypeById } from "../../data/catalog";
@@ -109,7 +109,9 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
     const note = s
       ? s.from === "pool"
         ? `${s.hint}: бонусная атака`
-        : `${sheet.attacksPerAction > 1 ? `Атака ${Math.min(s.n, s.of)} из ${s.of}` : "Действие Атака"}${s.hint ? ` · ${s.hint}` : ""}`
+        : s.from === "none"
+          ? `Не в счёт хода: ${s.hint}. Подходит для атаки по возможности; для новой атаки — «Новый ход».`
+          : `${sheet.attacksPerAction > 1 ? `Атака ${Math.min(s.n, s.of)} из ${s.of}` : "Действие Атака"}${s.hint ? ` · ${s.hint}` : ""}`
       : undefined;
     rollCheck(`Атака: ${a.name}`, a.toHit, {
       critFrom: a.critFrom,
@@ -461,6 +463,8 @@ function RestDialog({ kind, c, sheet, onClose }: { kind: null | "short" | "long"
         if (r.reset === "short" || kind === "long") delete x.used[r.id];
       }
       x.pactUsed = 0;
+      // a rest is out of combat: the next fight starts with a fresh turn
+      newTurn(x);
       if (kind === "long") {
         // the rest also lowers exhaustion: going 4 -> 3 lifts the halving of max HP
         x.hp.current = x.exhaustion === 4
@@ -527,7 +531,7 @@ function TurnStrip({ c, turn, perAction }: { c: Character; turn: Turn; perAction
         <span className="turn-ic"><EcoBadge economy={eco} small /></span>
         <span className="turn-lb">{label}{extra}</span>
         <span className="turn-v">
-          {v ? v : "свободно"}
+          {v ? spentLabel(v) : "свободно"}
           {key === "action" && v?.includes(ATTACK_ACTION) && perAction > 1 ? ` ${Math.min(turn.attacks ?? 0, perAction)}/${perAction}` : ""}
         </span>
       </button>
