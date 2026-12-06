@@ -147,7 +147,8 @@ function Meta({ card }: { card: ActCard }) {
 }
 
 export function Stats({ card }: { card: ActCard }) {
-  const list = [...card.stats];
+  // a bare "Сл" always says which save it is
+  const list = card.stats.map((s) => (card.save && s.label === "Сл" ? { ...s, label: `Сл · спас ${abilityShort(card.save.ability)}` } : s));
   if (card.save && !list.some((s) => /^Сл/.test(s.label))) list.unshift({ label: `Сл · спас ${abilityShort(card.save.ability)}`, value: String(card.save.dc) });
   if (!list.length) return null;
   return (
@@ -167,7 +168,8 @@ export function ActCardView({ card, c, sheet, showUse = true, bookOpen = false, 
   const why = blocked(card, c, sheet);
   const cost = costText(card);
   const once = card.perTurn ? usedThisTurn(turnOf(c), card.id) >= card.perTurn : false;
-  const usable = showUse && card.economy !== "passive";
+  // "on hit" abilities are picked as chips in the attack roll, a separate button would do nothing useful
+  const usable = showUse && card.economy !== "passive" && !card.on;
   return (
     <div className={`act ${card.economy}`} data-act={card.key}>
       <div className="act-head">
@@ -190,6 +192,7 @@ export function ActCardView({ card, c, sheet, showUse = true, bookOpen = false, 
           <button className="primary small" disabled={!!why} onClick={() => applyCard(c, sheet, card)}>Использовать</button>
         </div>
       )}
+      {showUse && card.on && <div className="act-onhit">Выбирается в броске атаки: после попадания появится чипом рядом с кнопкой «Урон».</div>}
       {!noBook && card.desc?.length > 0 && (
         <details className="act-book" open={bookOpen}>
           <summary>Текст книги{card.page ? ` · ${srcLabel(card.page) ?? ""}` : ""} ›</summary>
@@ -207,7 +210,7 @@ export function ActRow({ card, c, sheet }: { card: ActCard; c: Character; sheet:
   const cost = costText(card);
   const once = card.perTurn ? usedThisTurn(turnOf(c), card.id) >= card.perTurn : false;
   const statLine = [
-    card.save ? `Сл ${card.save.dc}` : null,
+    card.save ? `Сл ${card.save.dc} ${abilityShort(card.save.ability)}` : null,
     ...card.stats.filter((s) => !(card.save && /^Сл/.test(s.label))).map((s) => `${s.value} ${s.label}`),
     card.range,
   ].filter(Boolean).slice(0, 3).join(" · ");
@@ -220,9 +223,13 @@ export function ActRow({ card, c, sheet }: { card: ActCard; c: Character; sheet:
           {statLine && <div className="act-line">{statLine}</div>}
           <div className="faint act-short">{card.when ? `${card.when}. ` : ""}{card.summary}</div>
         </span>
-        <button className="small" disabled={!!why} title={why ?? (once ? "уже было в этом ходу" : undefined)} onClick={() => applyCard(c, sheet, card)}>
-          {once ? "Ещё раз" : "Исп."}
-        </button>
+        {card.on ? (
+          <span className="pill act-onhit-pill" title="Выбирается в броске атаки после попадания">при попадании</span>
+        ) : (
+          <button className="small" disabled={!!why} title={why ?? (once ? "уже было в этом ходу" : undefined)} onClick={() => applyCard(c, sheet, card)}>
+            {once ? "Ещё раз" : "Исп."}
+          </button>
+        )}
       </div>
       <Modal open={open} onClose={() => setOpen(false)} title={card.name}>
         <ActCardView card={card} c={c} sheet={sheet} />
@@ -248,7 +255,7 @@ export function AbilityLine({ name, cards, lead, after, onClick }: { name: strin
       <span className="grow" style={{ minWidth: 0 }}>
         {lead}
         <b>{name}</b> {cost && <span className="pill accent">{cost}</span>}
-        {first && <div className="faint act-short">{first.summary}</div>}
+        {first && <div className="faint act-short">{cards.length > 1 ? cards.map((k) => k.name).join(" · ") : first.summary}</div>}
       </span>
       {after}
     </div>

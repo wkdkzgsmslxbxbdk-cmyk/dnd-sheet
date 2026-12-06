@@ -102,14 +102,33 @@ export const CORE: ActMap = {
     summary: "Тратите от 1 до 3 ци, каждая даёт +2 к этому броску атаки — промах может стать попаданием.",
   },
   // Way of the Open Hand
-  "open-hand-technique": {
-    economy: "none",
-    on: "hit-pool-unarmed",
-    when: "вы попали атакой Шквала ударов",
-    save: { ability: "dex", dc: KI_DC },
-    stats: [{ label: "Сл", value: `{${KI_DC}}` }],
-    summary: "Выберите одно: спасбросок Ловкости или цель падает ничком; спасбросок Силы или вы отталкиваете её до 15 фт; либо до конца вашего следующего хода она не может совершать реакции.",
-  },
+  // one of three effects per Flurry hit: three chips in the attack roll, the player picks one
+  "open-hand-technique": [
+    {
+      name: "Ладонь: сбить с ног",
+      economy: "none",
+      on: "hit-pool-unarmed",
+      when: "вы попали ударом Шквала ударов, один эффект на удар",
+      save: { ability: "dex", dc: KI_DC, effect: "провал: падает ничком" },
+      summary: "Цель совершает спасбросок Ловкости или падает ничком.",
+    },
+    {
+      name: "Ладонь: оттолкнуть",
+      economy: "none",
+      on: "hit-pool-unarmed",
+      when: "вы попали ударом Шквала ударов, один эффект на удар",
+      save: { ability: "str", dc: KI_DC, effect: "провал: отталкиваете до 15 фт" },
+      stats: [{ label: "толчок", value: "до 15 фт" }],
+      summary: "Цель совершает спасбросок Силы или вы отталкиваете её от себя до 15 фт.",
+    },
+    {
+      name: "Ладонь: без реакций",
+      economy: "none",
+      on: "hit-pool-unarmed",
+      when: "вы попали ударом Шквала ударов, один эффект на удар",
+      summary: "Без спасброска: до конца вашего следующего хода цель не может совершать реакции.",
+    },
+  ],
   "wholeness-of-body": {
     economy: "action",
     uses: { max: 1, reset: "long" },

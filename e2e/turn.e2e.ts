@@ -73,7 +73,7 @@ test("monk: Attack ×2 → Flurry → Stunning Strike chip → new turn, with un
   await expect(box).toContainText("Атака 2 из 2");
   // Open Hand Technique is only for Flurry strikes
   await expect(box.locator(".chip.rider", { hasText: "Ошеломляющий удар" })).toBeVisible();
-  await expect(box.locator(".chip.rider", { hasText: "Техники открытой ладони" })).toHaveCount(0);
+  await expect(box.locator(".chip.rider", { hasText: "Ладонь" })).toHaveCount(0);
   await closeRoll(page);
   await expect(slot(page, "Действие")).toContainText("Атака 2/2");
 
@@ -86,12 +86,17 @@ test("monk: Attack ×2 → Flurry → Stunning Strike chip → new turn, with un
   const flurry = await attackWith(page, "Безоружный удар");
   await expect(flurry).toContainText("Шквал ударов: бонусная атака");
   await flurry.locator(".chip.rider", { hasText: "Ошеломляющий удар" }).click();
-  await expect(flurry.locator(".chip.rider", { hasText: "Техники открытой ладони" })).toBeVisible();
+  // Open Hand: three effects, one chip each, with the save they call for
+  await expect(flurry.locator(".chip.rider", { hasText: "Ладонь: сбить с ног" })).toContainText("спас ЛОВ");
+  await expect(flurry.locator(".chip.rider", { hasText: "Ладонь: оттолкнуть" })).toContainText("спас СИЛ");
+  await expect(flurry.locator(".chip.rider", { hasText: "Ладонь: без реакций" })).toBeVisible();
+  await flurry.locator(".chip.rider", { hasText: "Ладонь: оттолкнуть" }).click();
   await flurry.getByRole("button", { name: "Урон" }).click();
   const dmg = await waitRoll(page);
   await expect(dmg).toContainText("Урон: Безоружный удар");
   await expect(dmg).toContainText("спасбросок ТЕЛ Сл 14");
-  await expect(notice(page)).toContainText("Ошеломляющий удар · −1 ци");
+  await expect(dmg).toContainText("Ладонь: оттолкнуть: спасбросок СИЛ Сл 14 — провал: отталкиваете до 15 фт");
+  await expect(notice(page)).toContainText("Ошеломляющий удар, Ладонь: оттолкнуть · −1 ци");
   await closeRoll(page);
   await expect(page.locator('.act-row[data-act="flurry-of-blows"]')).toContainText("1 ци · 3/5");
   await expect(page.locator(".turn .info-box")).toContainText("остался 1 удар");
@@ -106,6 +111,13 @@ test("monk: Attack ×2 → Flurry → Stunning Strike chip → new turn, with un
   await notice(page).getByRole("button", { name: "Отменить" }).click();
   await expect(slot(page, "Бонусное")).toContainText("Шквал ударов");
 
+  // on the Features tab an on-hit card explains where it is used instead of a dead button
+  await tab(page, "Умения");
+  await page.locator(".feat-filters .chip", { hasText: "По условию" }).click();
+  const palm = page.locator(".act", { hasText: "Ладонь: сбить с ног" });
+  await expect(palm).toContainText("Выбирается в броске атаки");
+  await expect(palm.getByRole("button", { name: "Использовать" })).toHaveCount(0);
+  await expect(palm.locator(".act-stat")).toContainText("Сл · спас ЛОВ");
   await expectNoOverflow(page, "combat turn");
   await expectNoGarbage(page, "combat turn");
   expect(errors).toEqual([]);

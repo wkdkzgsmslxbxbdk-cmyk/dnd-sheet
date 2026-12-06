@@ -117,7 +117,7 @@ export function CombatTab({ c, sheet }: { c: Character; sheet: Sheet }) {
       riders: riders.map((k) => {
         const why = blocked(k, c, sheet);
         const once = k.perTurn ? usedThisTurn(t, k.id) >= k.perTurn : false;
-        return { id: k.id, label: k.name, sub: why ?? (once ? "уже было в этом ходу" : [k.dice?.text, costText(k)?.replace(/ · .*$/, "")].filter(Boolean).join(", ")), disabled: !!why || once };
+        return { id: k.id, label: k.name, sub: why ?? (once ? "уже было в этом ходу" : [k.dice?.text, costText(k)?.replace(/ · .*$/, ""), k.save ? `спас ${abilityShort(k.save.ability)}` : null].filter(Boolean).join(", ")), disabled: !!why || once };
       }),
       onHit: {
         label: "Урон",
