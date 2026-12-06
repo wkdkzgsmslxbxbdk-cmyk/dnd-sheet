@@ -1,7 +1,7 @@
 // Rolling helpers: turn a Calc (bonus with parts) or dice expression into a
 // RollResult in the store, so every roll shows where its numbers came from.
 
-import { useStore, type RollPart } from "../state/store";
+import { useStore, type RollPart, type RollResult } from "../state/store";
 import type { Calc } from "../rules/derive";
 import { formatDice, rollD20, rollExpr, type DiceExpr, type ExprRoll } from "../rules/dice";
 
@@ -14,7 +14,7 @@ function exprDiceText(r: ExprRoll): string {
 export function rollCheck(
   label: string,
   bonus: Calc,
-  opts: { critFrom?: number; onHit?: { label: string; run: (crit: boolean) => void }; note?: string } = {},
+  opts: { critFrom?: number; onHit?: { label: string; run: (crit: boolean, riders: string[]) => void }; riders?: RollResult["riders"]; note?: string } = {},
 ) {
   const st = useStore.getState();
   const mode = st.rollMode;
@@ -32,6 +32,7 @@ export function rollCheck(
     fumble: r.fumble,
     note: opts.note,
     followUp: opts.onHit,
+    riders: opts.onHit && opts.riders?.length ? opts.riders : undefined,
   });
   return r;
 }

@@ -297,6 +297,7 @@ function RollToast() {
   const clear = useStore((s) => s.clearRoll);
   const animateDice = useStore((s) => s.animateDice);
   const [landedId, setLandedId] = useState<string | null>(null);
+  const [picked, setPicked] = useState<{ rid: string | null; ids: string[] }>({ rid: null, ids: [] });
   if (!r) return null;
   const animate = animateDice && !prefersReducedMotion() && Boolean(r.faces?.length);
   const landed = !animate || landedId === r.id;
@@ -329,9 +330,34 @@ function RollToast() {
           ))}
         </div>
         {r.note && <div className="faint" style={{ marginTop: 4 }}>{r.note}</div>}
+        {r.riders && landed && !r.fumble && (
+          <div className="riders">
+            <div className="faint">При попадании можно добавить:</div>
+            <div className="chips">
+              {r.riders.map((x) => {
+                const on = picked.rid === r.id && picked.ids.includes(x.id);
+                return (
+                  <button
+                    key={x.id}
+                    type="button"
+                    className={`chip rider${on ? " on" : ""}`}
+                    disabled={x.disabled}
+                    aria-pressed={on}
+                    onClick={() => setPicked((p) => {
+                      const ids = p.rid === r.id ? p.ids : [];
+                      return { rid: r.id, ids: ids.includes(x.id) ? ids.filter((y) => y !== x.id) : [...ids, x.id] };
+                    })}
+                  >
+                    {x.label}{x.sub && <span className="sub"> · {x.sub}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
         <div className="row" style={{ marginTop: 8, justifyContent: "flex-end" }}>
           {r.followUp && landed && (
-            <button className="primary small" onClick={() => r.followUp!.run(Boolean(r.crit))}>
+            <button className="primary small" onClick={() => r.followUp!.run(Boolean(r.crit), picked.rid === r.id ? picked.ids : [])}>
               {r.followUp.label}{r.crit ? " (крит)" : ""}
             </button>
           )}

@@ -29,8 +29,10 @@ export interface RollResult {
   crit?: boolean;
   fumble?: boolean;
   note?: string;
-  /** follow-up roll offered after an attack hit (damage) */
-  followUp?: { label: string; run: (crit: boolean) => void };
+  /** follow-up roll offered after an attack hit (damage); gets the riders picked in the toast */
+  followUp?: { label: string; run: (crit: boolean, riders: string[]) => void };
+  /** "on hit" abilities offered as chips before the damage roll (Stunning Strike, Sneak Attack, Divine Smite) */
+  riders?: { id: string; label: string; sub?: string; disabled?: boolean }[];
 }
 
 /** A short message at the bottom of the screen, optionally with one action ("Отменить", "Обновить") */
@@ -135,7 +137,7 @@ export const useStore = create<State>()(
         currentId: s.currentId,
         seenHints: s.seenHints,
         animateDice: s.animateDice,
-        history: s.history.map(({ followUp: _f, ...rest }) => rest),
+        history: s.history.map(({ followUp: _f, riders: _r, ...rest }) => rest),
       }),
     },
   ),

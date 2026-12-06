@@ -9,6 +9,8 @@ import { ABILITIES, type Ability, type CharClass, type Equipment, type Feat, typ
 import { choiceKey, countAt, dieAt, evalExpr, type Effect, type EffectOwner, type Expr } from "./effects";
 import { ITEM_BASE_WEAPON, ITEM_EFFECTS, type ItemMod } from "./itemEffects";
 import { add, dice, flat, formatDice, parseDice, type DiceExpr } from "./dice";
+import { ACTS } from "../data/acts";
+import { usesResourceId } from "./acts";
 
 export interface Part {
   label: string;
@@ -149,6 +151,11 @@ export interface Sheet {
   /** helpers for spell math */
   spellAttackBonusItems: number;
   spellDcBonusItems: number;
+  /** attacks one Attack action gives (Extra Attack) */
+  attacksPerAction: number;
+  /** variables for ability-card templates (src/rules/acts.ts): prof, level, mod.*, score.*,
+   *  lvl.<class>, cs.<class>.<key> (class table numbers), martial (monk die, 0 if blocked), attacks */
+  actVars: Record<string, number>;
 }
 
 const FULL_CASTERS = new Set(["bard", "cleric", "druid", "sorcerer", "wizard"]);
@@ -766,6 +773,39 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
     const die = dieAt(e.die, clevel);
     res({ id: e.id, name: e.name, max: Math.max(0, Math.floor(ev(o, e.max))), reset: e.reset, die: die ? die.replace("d", "к") : undefined, note: e.note });
   }
+  // ability cards with their own uses ("once per short rest") get a counter too
+  const actOwners: { key: string; name: string; classId?: string }[] = [
+    ...features.map((af) => ({ key: af.feature.id, name: af.feature.name, classId: af.classId })),
+    ...traits.map((t) => ({ key: `trait:${t.id}`, name: t.name })),
+    ...feats.map((f) => ({ key: `feat:${f.id}`, name: f.name })),
+  ];
+  // template variables: base expression vars + every class's level + class table numbers
+  const actVarsCommon: Record<string, number> = { ...varsFor() };
+  for (const id of Object.keys(cat.classes)) {
+    actVarsCommon[`lvl.${id}`] = classLevel(id);
+    const flat = (o: unknown, path: string) => {
+      if (typeof o === "number") actVarsCommon[path] = o;
+      else if (typeof o === "boolean") actVarsCommon[path] = o ? 1 : 0;
+      else if (o && typeof o === "object" && !Array.isArray(o)) for (const [k, v] of Object.entries(o)) if (!/\d/.test(k)) flat(v, `${path}.${k}`);
+    };
+    flat(cs(id), `cs.${id}`);
+  }
+  const actVarsBase = (classId?: string) => ({ ...actVarsCommon, clevel: classId ? classLevel(classId) : level });
+  for (const ow of actOwners) {
+    const d = ACTS[ow.key];
+    (d ? (Array.isArray(d) ? d : [d]) : []).forEach((def, i) => {
+      if (!def.uses) return;
+      const id = usesResourceId(ow.key, i);
+      if (resources.some((r) => r.id === id)) return;
+      let max = 0;
+      try {
+        max = Math.max(0, Math.floor(evalExpr(def.uses.max, actVarsBase(ow.classId))));
+      } catch {
+        max = 0;
+      }
+      if (max > 0) res({ id, name: def.name ?? ow.name, max, reset: def.uses.reset });
+    });
+  }
   const dcs = effs("dc").map(({ o, e }) => ({ name: e.name, source: o.name, calc: calc([{ label: e.name, value: ev(o, e.value) }]) }));
 
   // Dragonborn breath weapon: "DC = 8 + your Constitution modifier + your proficiency bonus.
@@ -786,6 +826,14 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
   if (hasTrait("relentless-endurance")) res({ id: "relentless-endurance", name: "Непоколебимая стойкость", max: 1, reset: "long" });
 
   // ---------- attacks ----------
+  // PHB Extra Attack: fighter 2/3/4 attacks at 5/11/20, other classes and subclasses one extra;
+  // Thirsting Blade (pact of the blade) is the warlock's
+  const attacksPerAction =
+    1 +
+    Math.max(
+      classLevel("fighter") ? cs("fighter").extra_attacks ?? 0 : 0,
+      features.some((af) => /(^|-)extra-attack(-\d)?$/.test(af.feature.id) && af.classId !== "fighter") || has("eldritch-invocation-thirsting-blade") ? 1 : 0,
+    );
   let critFrom = Math.min(20, ...effs("critFrom").map(({ e }) => e.value));
   if (has("improved-critical")) critFrom = Math.min(critFrom, 19);
   if (has("superior-critical")) critFrom = Math.min(critFrom, 18);
@@ -1045,5 +1093,7 @@ export function derive(c: Character, cat: Catalog = defaultCatalog): Sheet {
     warnings,
     spellAttackBonusItems: spellAttackItems.reduce((s, p) => s + p.value, 0),
     spellDcBonusItems: spellDcItems.reduce((s, p) => s + p.value, 0),
+    attacksPerAction,
+    actVars: { ...actVarsCommon, clevel: level, martial: martialDie ?? 0, attacks: attacksPerAction },
   };
 }

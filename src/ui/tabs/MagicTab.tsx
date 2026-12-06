@@ -10,12 +10,14 @@ import { useStore } from "../../state/store";
 import { Hint, Sheet as Modal, RulesText, plural, srcLabel, useExplain, UntranslatedBadge } from "../common";
 import { rollCheck, rollDamage } from "../roll";
 import { bookLabel } from "./FeaturesTab";
+import { spellEconomy } from "../../rules/acts";
+import { spendEconomy, turnMut } from "../../rules/turn";
 
 const LEVEL_NAME = (l: number) => (l === 0 ? "Заговоры" : `${l} уровень`);
 const PREPARE_ALL = new Set(["cleric", "druid", "paladin"]); // prepare from the whole class list
 const COUNT_FORMS: Record<string, [string, string, string]> = { луч: ["луч", "луча", "лучей"], снаряд: ["снаряд", "снаряда", "снарядов"] };
 
-interface ListedSpell {
+export interface ListedSpell {
   spell: Spell;
   classId: string;
   prepared: boolean;
@@ -27,16 +29,8 @@ interface ListedSpell {
   resourceId?: string;
 }
 
-export function MagicTab({ c, sheet }: { c: Character; sheet: Sheet }) {
-  const update = useStore((s) => s.update);
-  const upd = (f: (x: Character) => void) => update(c.id, f);
-  const { setExplain, node } = useExplain();
-  const [open, setOpen] = useState<ListedSpell | null>(null);
-  const [browse, setBrowse] = useState<SpellcastingInfo | null>(null);
-
-  const isGranted = (id: string) => id === "race" || id.startsWith("owner:");
-  const classCasters = sheet.casting.filter((k) => !isGranted(k.classId));
-  const listed = useMemo(() => {
+/** Every spell the character can cast now: subclass always-prepared, known/prepared, racial and feat spells */
+export function listedSpells(c: Character, sheet: Sheet): ListedSpell[] {
     const out: ListedSpell[] = [];
     const seen = new Set<string>();
     // always-prepared subclass spells (domain / circle spells)
@@ -66,7 +60,18 @@ export function MagicTab({ c, sheet }: { c: Character; sheet: Sheet }) {
       out.push({ spell: sp, classId: r.classId ?? "race", prepared: true, always: true, note: r.note, fixedSlot: r.fixedSlot, resourceId: r.resourceId });
     }
     return out.sort((a, b) => a.spell.level - b.spell.level || a.spell.name.localeCompare(b.spell.name, "ru"));
-  }, [c, sheet]);
+}
+
+export function MagicTab({ c, sheet }: { c: Character; sheet: Sheet }) {
+  const update = useStore((s) => s.update);
+  const upd = (f: (x: Character) => void) => update(c.id, f);
+  const { setExplain, node } = useExplain();
+  const [open, setOpen] = useState<ListedSpell | null>(null);
+  const [browse, setBrowse] = useState<SpellcastingInfo | null>(null);
+
+  const isGranted = (id: string) => id === "race" || id.startsWith("owner:");
+  const classCasters = sheet.casting.filter((k) => !isGranted(k.classId));
+  const listed = useMemo(() => listedSpells(c, sheet), [c, sheet]);
 
   if (!sheet.casting.length) {
     return (
@@ -240,6 +245,7 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
   const beams = r.attack && r.effects[0]?.kind === "damage" && r.effects[0].count > 1 ? r.effects[0].count : 1;
 
   const cast = () => {
+    let hint: string | null = null;
     update(c.id, (x) => {
       if (l.resourceId) x.used[l.resourceId] = Math.min(res && !res.unlimited ? res.max : Infinity, (x.used[l.resourceId] ?? 0) + 1);
       else if (sp.level > 0) {
@@ -247,7 +253,10 @@ export function SpellCard({ l, c, sheet, onClose }: { l: ListedSpell; c: Charact
         else x.slotsUsed[r.slot - 1] = (x.slotsUsed[r.slot - 1] ?? 0) + 1;
       }
       if (sp.conc) x.concentration = sp.id;
+      // the turn screen sees what the cast took: action, bonus action or reaction
+      hint = spendEconomy(turnMut(x), spellEconomy(sp.cast).economy, sp.name);
     });
+    if (hint) useStore.getState().notify({ text: `${sp.name}: ${hint}` });
   };
 
   const rollEffect = (e: SpellEffect, crit = false, oneBeam = false) => {

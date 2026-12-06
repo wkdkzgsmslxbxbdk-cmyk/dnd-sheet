@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { actCards, ECONOMY_RU, type ActCard, type Economy } from "../../rules/acts";
+import { ACTS } from "../../data/acts";
+import { AbilityLine, ActCardView, CardsBlock, EcoBadge, mainEconomy } from "../Acts";
 import type { Character } from "../../rules/character";
 import { optionalKey, type Sheet } from "../../rules/derive";
 import { ABILITIES, type Feature } from "../../rules/types";
@@ -53,6 +56,14 @@ export function FeaturesTab({ c, sheet }: { c: Character; sheet: Sheet }) {
   const [traitOpen, setTraitOpen] = useState<string | null>(null);
   const [featOpen, setFeatOpen] = useState<string | null>(null);
   const setChoice = (id: string, values: string[]) => update(c.id, (x) => (x.choices[id] = values));
+  const [flt, setFlt] = useState<Filter>("all");
+  const cards = useMemo(() => actCards(c, sheet, ACTS).filter((k) => !k.key.startsWith("base:")), [c, sheet]);
+  const byKey = useMemo(() => {
+    const m = new Map<string, ActCard[]>();
+    for (const k of cards) m.set(k.key, [...(m.get(k.key) ?? []), k]);
+    return m;
+  }, [cards]);
+  const of = (key: string) => byKey.get(key) ?? [];
 
   const optionIds = new Set(sheet.features.flatMap((f) => c.choices[f.feature.id] ?? []));  const visible = sheet.features.filter((f) => !optionIds.has(f.feature.id) && !isStub(f.feature));
   const byClass = new Map<string, typeof visible>();
@@ -76,26 +87,56 @@ export function FeaturesTab({ c, sheet }: { c: Character; sheet: Sheet }) {
         </div>
       )}
 
-      {[...byClass.entries()].map(([classId, list]) => (
+      <FilterBar cards={cards} flt={flt} setFlt={setFlt} />
+      {flt !== "all" && (
+        <div className="card" data-filter={flt}>
+          {(() => {
+            const list = cards.filter((k) => inFilter(k.economy, flt));
+            if (!list.length) return <div className="faint">Нет таких умений.</div>;
+            return list.map((k) => <ActCardView key={k.id} card={k} c={c} sheet={sheet} />);
+          })()}
+        </div>
+      )}
+      {flt === "all" && (<>      {[...byClass.entries()].map(([classId, list]) => (
         <div className="card" key={classId}>
           <h2>{catalog.classes[classId]?.name}</h2>
-          <div className="list">
-            {list.sort((a, b) => a.feature.level - b.feature.level).map(({ feature: f }) => {
+          {(() => {
+            const sorted = list.sort((a, b) => a.feature.level - b.feature.level);
+            const row = ({ feature: f }: (typeof list)[number]) => {
               const picked = c.choices[f.id] ?? [];
               const need = needCount(f, c) - picked.length + pendingChoices(f, c);
               return (
-                <div className="li tap" key={f.id} onClick={() => setOpen({ f, classId })}>
-                  <span className="pill" style={{ minWidth: 34, justifyContent: "center" }}>{f.level}</span>
-                  <span className="grow">
-                    {f.name} {!f.tr && <UntranslatedBadge tr={false} />}
-                    {picked.length > 0 && <div className="faint">{picked.map((p) => optionName(p)).join(", ")}</div>}
-                  </span>
-                  {f.effects?.length ? <span className="pill good" title="Учтено в расчётах">⚙</span> : null}
-                  {need > 0 && <span className="pill warn">выбрать</span>}
-                </div>
+                <AbilityLine
+                  key={f.id}
+                  name={f.name}
+                  cards={of(f.id)}
+                  lead={<span className="pill" style={{ marginRight: 6 }}>{f.level}</span>}
+                  onClick={() => setOpen({ f, classId })}
+                  after={
+                    <>
+                      {!f.tr && <UntranslatedBadge tr={false} />}
+                      {picked.length > 0 && <span className="faint" style={{ maxWidth: 90, textAlign: "right" }}>{picked.map((p) => optionName(p)).join(", ")}</span>}
+                      {need > 0 && <span className="pill warn">выбрать</span>}
+                    </>
+                  }
+                />
               );
-            })}
-          </div>
+            };
+            const isPassive = (f: Feature) => (mainEconomy(of(f.id)) ?? "passive") === "passive" && !(needCount(f, c) - (c.choices[f.id] ?? []).length + pendingChoices(f, c) > 0);
+            const active = sorted.filter((x) => !isPassive(x.feature));
+            const passive = sorted.filter((x) => isPassive(x.feature));
+            return (
+              <>
+                <div className="list">{active.map(row)}</div>
+                {passive.length > 0 && (
+                  <details className="act-more">
+                    <summary>Пассивные · {passive.length}</summary>
+                    <div className="list">{passive.map(row)}</div>
+                  </details>
+                )}
+              </>
+            );
+          })()}
           <OptionalFeatures classId={classId} c={c} />
         </div>
       ))}
@@ -109,14 +150,18 @@ export function FeaturesTab({ c, sheet }: { c: Character; sheet: Sheet }) {
             const picked = c.choices[t.id] ?? [];
             const pending = (needs && !picked.length ? 1 : 0) + pendingChoices(t, c);
             return (
-              <div className="li tap" key={t.id} onClick={() => setTraitOpen(t.id)}>
-                <span className="grow">
-                  {t.name}
-                  {picked.length > 0 && <div className="faint">{picked.map((p) => catalog.traits[p]?.name ?? catalog.spells[p]?.name ?? p).join(", ")}</div>}
-                </span>
-                {t.effects?.length ? <span className="pill good" title="Учтено в расчётах">⚙</span> : null}
-                {pending > 0 && <span className="pill warn">выбрать</span>}
-              </div>
+              <AbilityLine
+                key={t.id}
+                name={t.name}
+                cards={of(`trait:${t.id}`)}
+                onClick={() => setTraitOpen(t.id)}
+                after={
+                  <>
+                    {picked.length > 0 && <span className="faint" style={{ maxWidth: 110, textAlign: "right" }}>{picked.map((p) => catalog.traits[p]?.name ?? catalog.spells[p]?.name ?? p).join(", ")}</span>}
+                    {pending > 0 && <span className="pill warn">выбрать</span>}
+                  </>
+                }
+              />
             );
           })}
         </div>
@@ -139,11 +184,13 @@ export function FeaturesTab({ c, sheet }: { c: Character; sheet: Sheet }) {
           <h2>Черты</h2>
           <div className="list">
             {sheet.feats.map((f) => (
-              <div className="li tap" key={f.id} onClick={() => setFeatOpen(f.id)}>
-                <span className="grow">{f.name} <span className="faint">{bookLabel(f.source)}</span></span>
-                {f.effects?.length ? <span className="pill good">⚙</span> : null}
-                {pendingChoices({ id: `feat:${f.id}`, effects: f.effects }, c) > 0 && <span className="pill warn">выбрать</span>}
-              </div>
+              <AbilityLine
+                key={f.id}
+                name={f.name}
+                cards={of(`feat:${f.id}`)}
+                onClick={() => setFeatOpen(f.id)}
+                after={pendingChoices({ id: `feat:${f.id}`, effects: f.effects }, c) > 0 ? <span className="pill warn">выбрать</span> : null}
+              />
             ))}
           </div>
         </div>
@@ -158,17 +205,49 @@ export function FeaturesTab({ c, sheet }: { c: Character; sheet: Sheet }) {
         </div>
       )}
 
-      {open && <FeatureSheet f={open.f} classId={open.classId} c={c} sheet={sheet} onClose={() => setOpen(null)} setChoice={setChoice} />}
-      {traitOpen && <TraitSheet id={traitOpen} c={c} sheet={sheet} onClose={() => setTraitOpen(null)} setChoice={setChoice} />}
+      </>)}
+      {open && <FeatureSheet f={open.f} classId={open.classId} c={c} sheet={sheet} cards={of(open.f.id)} onClose={() => setOpen(null)} setChoice={setChoice} />}
+      {traitOpen && <TraitSheet id={traitOpen} c={c} sheet={sheet} cards={of(`trait:${traitOpen}`)} onClose={() => setTraitOpen(null)} setChoice={setChoice} />}
       {featOpen && (
         <Modal open onClose={() => setFeatOpen(null)} title={catalog.feats[featOpen]?.name}>
           {catalog.feats[featOpen]?.prereqText && <div className="faint">Требование: {catalog.feats[featOpen].prereqText}</div>}
-          <RulesText paras={catalog.feats[featOpen]?.desc} />
+          <CardsBlock cards={of(`feat:${featOpen}`)} c={c} sheet={sheet} />
+          {!of(`feat:${featOpen}`).length && <RulesText paras={catalog.feats[featOpen]?.desc} />}
           <EffectChoices owner={{ id: `feat:${featOpen}`, name: catalog.feats[featOpen]?.name ?? "", effects: catalog.feats[featOpen]?.effects ?? [] }} c={c} sheet={sheet} />
           <div className="faint">{srcLabel(catalog.feats[featOpen]?.src as string | undefined)}</div>
         </Modal>
       )}
     </>
+  );
+}
+
+type Filter = "all" | "action" | "bonus" | "reaction" | "none" | "passive";
+const FILTERS: { id: Filter; label: string; eco?: Economy }[] = [
+  { id: "all", label: "Все" },
+  { id: "action", label: "Действие", eco: "action" },
+  { id: "bonus", label: "Бонусное", eco: "bonus" },
+  { id: "reaction", label: "Реакция", eco: "reaction" },
+  { id: "none", label: "По условию", eco: "none" },
+  { id: "passive", label: "Пассивные", eco: "passive" },
+];
+const inFilter = (e: Economy, f: Filter) => f === "all" || e === f || (f === "none" && e === "free");
+
+/** "What I can do": counts by economy, tap to see only those cards */
+function FilterBar({ cards, flt, setFlt }: { cards: ActCard[]; flt: Filter; setFlt: (f: Filter) => void }) {
+  return (
+    <div className="feat-filters">
+      <div className="chips" role="tablist" aria-label="Фильтр умений">
+        {FILTERS.map((f) => {
+          const n = f.id === "all" ? cards.length : cards.filter((k) => inFilter(k.economy, f.id)).length;
+          if (f.id !== "all" && !n) return null;
+          return (
+            <button key={f.id} type="button" role="tab" aria-selected={flt === f.id} className={`chip${flt === f.id ? " on" : ""}`} onClick={() => { setFlt(f.id); window.scrollTo({ top: 0 }); }} title={f.eco ? ECONOMY_RU[f.eco] : undefined}>
+              {f.eco && <EcoBadge economy={f.eco} small />} {f.label} <span className="faint">{n}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -291,7 +370,7 @@ export function EffectChoices({ owner, c, sheet }: { owner: EffectOwner; c: Char
   );
 }
 
-function FeatureSheet({ f, classId, c, sheet, onClose, setChoice }: { f: Feature; classId: string; c: Character; sheet: Sheet; onClose: () => void; setChoice: (id: string, v: string[]) => void }) {
+function FeatureSheet({ f, classId, c, sheet, cards, onClose, setChoice }: { f: Feature; classId: string; c: Character; sheet: Sheet; cards: ActCard[]; onClose: () => void; setChoice: (id: string, v: string[]) => void }) {
   const update = useStore((s) => s.update);
   const picked = c.choices[f.id] ?? [];
   const need = needCount(f, c);
@@ -336,7 +415,8 @@ function FeatureSheet({ f, classId, c, sheet, onClose, setChoice }: { f: Feature
         {catalog.classes[f.class]?.name}, {f.level} уровень{f.subclass ? ` · ${catalog.subclasses[f.subclass]?.name}` : ""}
         {srcLabel(f.src) ? ` · ${srcLabel(f.src)}` : ""}
       </div>
-      <RulesText paras={f.desc} />
+      <CardsBlock cards={cards} c={c} sheet={sheet} />
+      {!cards.length && <RulesText paras={f.desc} />}
       <EffectChoices owner={{ id: f.id, name: f.name, classId, effects: f.effects ?? [] }} c={c} sheet={sheet} />
       {options.length > 0 && (
         <>
@@ -371,13 +451,14 @@ function FeatureSheet({ f, classId, c, sheet, onClose, setChoice }: { f: Feature
   );
 }
 
-function TraitSheet({ id, c, sheet, onClose, setChoice }: { id: string; c: Character; sheet: Sheet; onClose: () => void; setChoice: (id: string, v: string[]) => void }) {
+function TraitSheet({ id, c, sheet, cards, onClose, setChoice }: { id: string; c: Character; sheet: Sheet; cards: ActCard[]; onClose: () => void; setChoice: (id: string, v: string[]) => void }) {
   const t = catalog.traits[id];
   const picked = c.choices[id] ?? [];
   const options = t.options?.map((o) => ({ id: o, name: catalog.traits[o]?.name ?? o })) ?? t.spellOptions?.map((o) => ({ id: o, name: catalog.spells[o]?.name ?? o })) ?? [];
   return (
     <Modal open onClose={onClose} title={t.name}>
-      <RulesText paras={t.desc} />
+      <CardsBlock cards={cards} c={c} sheet={sheet} />
+      {!cards.length && <RulesText paras={t.desc} />}
       <EffectChoices owner={{ id: t.id, name: t.name, effects: t.effects ?? [] }} c={c} sheet={sheet} />
       {t.profChoice && (
         <div style={{ margin: "8px 0" }}>

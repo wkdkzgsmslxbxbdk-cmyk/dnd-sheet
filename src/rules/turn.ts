@@ -1,0 +1,111 @@
+// The current turn: what the action, bonus action and reaction went to, how many attacks of the
+// Attack action are made, bonus attacks granted by abilities (Flurry of Blows: 2) and "once per turn"
+// uses (Sneak Attack). Soft by design: nothing is blocked here, the functions only say what clashes,
+// the UI shows that as a hint. Only a missing resource disables a button.
+
+import type { Character } from "./character";
+import type { Economy } from "./acts";
+
+export interface Turn {
+  action?: string | null;
+  bonus?: string | null;
+  reaction?: string | null;
+  /** attacks made with the Attack action */
+  attacks?: number;
+  /** extra actions this turn (Action Surge) */
+  extraActions?: number;
+  /** attacks granted by a used ability, rolled from the attack list: { label: "Шквал ударов", left: 2 } */
+  pool?: { label: string; left: number } | null;
+  /** uses this turn by card id (Sneak Attack: once per turn) */
+  once?: Record<string, number>;
+}
+
+export const ATTACK_ACTION = "Атака";
+
+export const turnOf = (c: Character): Turn => c.turn ?? {};
+
+/** mutable access inside store.update */
+export const turnMut = (x: Character): Turn => (x.turn ??= {});
+
+export function newTurn(x: Character) {
+  x.turn = {};
+}
+
+/**
+ * Spend an economy slot on something. Returns a hint when the slot was already taken (the spend
+ * still happens: the player knows better — a readied action, a house rule, a mistake to undo).
+ */
+export function spendEconomy(t: Turn, economy: Economy, label: string): string | null {
+  if (economy === "action") {
+    if (!t.action) {
+      t.action = label;
+      return null;
+    }
+    if ((t.extraActions ?? 0) > 0) {
+      t.extraActions! -= 1;
+      t.action = `${t.action}, ${label}`;
+      return null;
+    }
+    const was = t.action;
+    t.action = `${t.action}, ${label}`;
+    return `действие уже ушло на «${was}»`;
+  }
+  if (economy === "bonus") {
+    const was = t.bonus;
+    t.bonus = was ? `${was}, ${label}` : label;
+    return was ? `бонусное действие уже ушло на «${was}»` : null;
+  }
+  if (economy === "reaction") {
+    const was = t.reaction;
+    t.reaction = was ? `${was}, ${label}` : label;
+    return was ? `реакция уже ушла на «${was}» (она вернётся в начале вашего хода)` : null;
+  }
+  return null;
+}
+
+/**
+ * One attack roll from the attack list. Takes, in order: an attack of the Attack action already
+ * started, a granted bonus attack (Flurry of Blows), or starts the Attack action.
+ */
+export function attackStep(t: Turn, perAction: number): { from: "action" | "pool"; n: number; of: number; hint: string | null } {
+  const inAttack = t.action === ATTACK_ACTION || t.action?.endsWith(`, ${ATTACK_ACTION}`);
+  if (inAttack && (t.attacks ?? 0) < perAction) {
+    t.attacks = (t.attacks ?? 0) + 1;
+    return { from: "action", n: t.attacks, of: perAction, hint: null };
+  }
+  if (t.pool && t.pool.left > 0) {
+    t.pool.left -= 1;
+    const label = t.pool.label;
+    if (t.pool.left === 0) t.pool = null;
+    return { from: "pool", n: 0, of: 0, hint: label };
+  }
+  if (!t.action || (t.extraActions ?? 0) > 0) {
+    // a fresh action (or the one Action Surge gave): a new Attack action
+    if (t.action) {
+      t.extraActions! -= 1;
+      t.action = `${t.action}, ${ATTACK_ACTION}`;
+    } else t.action = ATTACK_ACTION;
+    t.attacks = 1;
+    return { from: "action", n: 1, of: perAction, hint: null };
+  }
+  t.attacks = (t.attacks ?? 0) + 1;
+  return {
+    from: "action",
+    n: t.attacks,
+    of: perAction,
+    hint: inAttack ? `все атаки действия Атака (${perAction}) уже сделаны` : `действие уже ушло на «${t.action}»`,
+  };
+}
+
+/** Action Surge and the like: one more action this turn */
+export function addAction(t: Turn) {
+  t.extraActions = (t.extraActions ?? 0) + 1;
+}
+
+export function usedThisTurn(t: Turn, id: string) {
+  return t.once?.[id] ?? 0;
+}
+
+export function markOnce(t: Turn, id: string) {
+  t.once = { ...(t.once ?? {}), [id]: (t.once?.[id] ?? 0) + 1 };
+}

@@ -1,0 +1,266 @@
+// Ability cards (BG3-style): economy icon, cost, range, big numbers, a plain summary, the book text
+// folded below. Plus "Использовать": spend the resource and the action / bonus / reaction, roll the
+// dice, offer "Отменить".
+import { useState, type ReactNode } from "react";
+import type { Character } from "../rules/character";
+import type { Sheet } from "../rules/derive";
+import { abilityShort } from "../rules/derive";
+import { ECONOMY_RU, type ActCard, type Economy } from "../rules/acts";
+import { addAction, markOnce, spendEconomy, turnMut, turnOf, usedThisTurn } from "../rules/turn";
+import { useStore } from "../state/store";
+import { RulesText, Sheet as Modal, srcLabel } from "./common";
+import { rollDamage } from "./roll";
+
+export const ECO_ICON: Record<Economy, string> = { action: "●", bonus: "▲", reaction: "↺", free: "✦", none: "✦", passive: "◌" };
+
+export function EcoBadge({ economy, small }: { economy: Economy; small?: boolean }) {
+  return (
+    <span className={`eco ${economy}${small ? " small" : ""}`} title={ECONOMY_RU[economy]} aria-label={ECONOMY_RU[economy]}>
+      {ECO_ICON[economy]}
+    </span>
+  );
+}
+
+/** "1 ци · 4/5", "Ярость · 2/3", "ячейка 1+", "1 раз · 0/1" */
+export function costText(card: ActCard): string | null {
+  const k = card.cost;
+  if (!k) return null;
+  if ("slot" in k) return k.label;
+  if (k.unlimited) return `${k.label} · ∞`;
+  return `${k.label} · ${k.left}/${k.max}`;
+}
+
+/** how many slots of at least `level` are left (spell slots and pact slots) */
+export function slotsFrom(c: Character, sheet: Sheet, level: number): number {
+  let n = 0;
+  for (let i = level - 1; i < 9; i++) n += Math.max(0, (sheet.slots[i] ?? 0) - (c.slotsUsed[i] ?? 0));
+  if (sheet.pact && sheet.pact.level >= level) n += Math.max(0, sheet.pact.count - c.pactUsed);
+  return n;
+}
+
+/** why "Использовать" is off: only a missing resource blocks */
+export function blocked(card: ActCard, c: Character, sheet: Sheet): string | null {
+  const k = card.cost;
+  if (!k) return null;
+  if ("slot" in k) return slotsFrom(c, sheet, k.slot) > 0 ? null : `нет ячеек ${k.slot}+ уровня`;
+  if (k.unlimited) return null;
+  if (k.max <= 0) return "нет ресурса";
+  return k.left >= k.n ? null : "закончилось — вернётся после отдыха";
+}
+
+/** put back a snapshot: every field, also the ones added after it (turn) */
+export function restore(x: Character, snap: Character) {
+  for (const k of Object.keys(x) as (keyof Character)[]) if (!(k in snap)) delete (x as unknown as Record<string, unknown>)[k];
+  Object.assign(x, structuredClone(snap));
+}
+
+/** Spend a card's cost on a character being mutated; returns what was spent ("1 ци", "ячейка 2") */
+export function spendCost(x: Character, sheet: Sheet, card: ActCard): string | null {
+  const k = card.cost;
+  if (!k) return null;
+  if ("slot" in k) {
+    for (let i = k.slot - 1; i < 9; i++) {
+      if ((sheet.slots[i] ?? 0) - (x.slotsUsed[i] ?? 0) > 0) {
+        x.slotsUsed[i] = (x.slotsUsed[i] ?? 0) + 1;
+        return `ячейка ${i + 1} уровня`;
+      }
+    }
+    if (sheet.pact && sheet.pact.level >= k.slot && sheet.pact.count - x.pactUsed > 0) {
+      x.pactUsed += 1;
+      return `ячейка колдуна ${sheet.pact.level} уровня`;
+    }
+    return null;
+  }
+  if (k.unlimited || !k.n) return k.label;
+  x.used[k.res] = Math.min(k.max, (x.used[k.res] ?? 0) + k.n);
+  return k.label.replace(/ · .*$/, "");
+}
+
+/** "Использовать": cost + economy + dice, with "Отменить" in a notice */
+export function applyCard(c: Character, sheet: Sheet, card: ActCard) {
+  const st = useStore.getState();
+  const snap = structuredClone(c);
+  let spent: string | null = null;
+  let hint: string | null = null;
+  st.update(c.id, (x) => {
+    const t = turnMut(x);
+    spent = spendCost(x, sheet, card);
+    hint = spendEconomy(t, card.economy, card.name);
+    if (card.attacks) t.pool = { label: card.name, left: card.attacks };
+    if (card.addsAction) addAction(t);
+    if (card.perTurn) markOnce(t, card.id);
+  });
+  const notes: string[] = [];
+  if (card.save) notes.push(`Спасбросок ${abilityShort(card.save.ability)} Сл ${card.save.dc}${card.save.effect ? `: ${card.save.effect}` : ""}`);
+  if (card.attacks) notes.push(card.attacks === 1 ? "бросьте атаку в списке атак" : `${card.attacks} атаки — бросайте их в списке атак`);
+  if (card.addsAction) notes.push("у вас ещё одно действие");
+  if (card.dice) rollCardDice(c, sheet, card, notes.join(". "));
+  const text = [`${card.name}`, spent ? `−${spent}` : null, card.economy !== "none" && card.economy !== "passive" && card.economy !== "free" ? ECONOMY_RU[card.economy].toLowerCase() : null]
+    .filter(Boolean)
+    .join(" · ");
+  st.notify({
+    text: `${text}${hint ? ` (${hint})` : ""}${!card.dice && notes.length ? `. ${notes.join(". ")}` : ""}`,
+    action: { label: "Отменить", run: () => useStore.getState().update(c.id, (x) => restore(x, snap)) },
+  });
+}
+
+const KIND_LABEL = { damage: "Урон", heal: "Лечение", temp: "Временные хиты", reduce: "Снижение урона", check: "Бросок" } as const;
+
+export function rollCardDice(c: Character, sheet: Sheet, card: ActCard, note?: string) {
+  const d = card.dice!;
+  const r = rollDamage(`${KIND_LABEL[d.kind]}: ${d.label}${d.type ? ` (${d.type})` : ""}`, d.expr, { note: [d.text, note].filter(Boolean).join(" · ") });
+  // heals and temp HP on yourself: one tap to apply (the card may also be used on an ally)
+  if (d.kind === "heal" || d.kind === "temp") {
+    const total = Math.max(0, r.total);
+    const st = useStore.getState();
+    const last = st.lastRoll;
+    if (last) {
+      useStore.setState({
+        lastRoll: {
+          ...last,
+          followUp: {
+            label: d.kind === "heal" ? `Себе +${total} хитов` : `Себе ${total} врем. хитов`,
+            run: () => {
+              useStore.getState().update(c.id, (x) => {
+                if (d.kind === "heal") {
+                  x.hp.current = Math.min(sheet.hpMax.value, Math.max(0, x.hp.current) + total);
+                  if (x.hp.current > 0) x.deathSaves = { ok: 0, fail: 0 };
+                } else x.hp.temp = Math.max(x.hp.temp, total);
+              });
+              useStore.getState().clearRoll();
+            },
+          },
+        },
+      });
+    }
+  }
+}
+
+function Meta({ card }: { card: ActCard }) {
+  const bits: ReactNode[] = [];
+  if (card.range) bits.push(<span key="r">↔ {card.range}</span>);
+  if (card.area) bits.push(<span key="a">◎ {card.area}</span>);
+  if (card.duration) bits.push(<span key="d">⏱ {card.duration}</span>);
+  if (card.perTurn) bits.push(<span key="p">{card.perTurn === 1 ? "раз в ход" : `${card.perTurn} раза в ход`}</span>);
+  if (!bits.length) return null;
+  return <div className="act-meta">{bits}</div>;
+}
+
+export function Stats({ card }: { card: ActCard }) {
+  const list = [...card.stats];
+  if (card.save && !list.some((s) => /^Сл/.test(s.label))) list.unshift({ label: `Сл · спас ${abilityShort(card.save.ability)}`, value: String(card.save.dc) });
+  if (!list.length) return null;
+  return (
+    <div className="act-stats">
+      {list.slice(0, 3).map((s, i) => (
+        <div className="act-stat" key={i}>
+          <div className="v">{s.value}</div>
+          <div className="l">{s.label}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The full card: Features tab and the "more" sheet from Combat */
+export function ActCardView({ card, c, sheet, showUse = true, bookOpen = false, noBook = false }: { card: ActCard; c: Character; sheet: Sheet; showUse?: boolean; bookOpen?: boolean; noBook?: boolean }) {
+  const why = blocked(card, c, sheet);
+  const cost = costText(card);
+  const once = card.perTurn ? usedThisTurn(turnOf(c), card.id) >= card.perTurn : false;
+  const usable = showUse && card.economy !== "passive";
+  return (
+    <div className={`act ${card.economy}`} data-act={card.key}>
+      <div className="act-head">
+        <EcoBadge economy={card.economy} />
+        <div className="grow" style={{ minWidth: 0 }}>
+          <b className="act-name">{card.name}</b>
+          <div className="faint">{ECONOMY_RU[card.economy]} · {card.source}</div>
+        </div>
+        {cost && <span className={`pill ${why ? "bad" : "accent"} act-cost`}>{cost}</span>}
+      </div>
+      {card.when && <div className="act-when">{card.economy === "reaction" ? "Когда: " : "Условие: "}{card.when}</div>}
+      <Meta card={card} />
+      <Stats card={card} />
+      <div className="act-summary">{card.summary}</div>
+      {usable && (
+        <div className="row" style={{ marginTop: 8 }}>
+          {why && <span className="faint grow">{why}</span>}
+          {!why && once && <span className="faint grow">уже было в этом ходу</span>}
+          {!why && !once && <span className="grow" />}
+          <button className="primary small" disabled={!!why} onClick={() => applyCard(c, sheet, card)}>Использовать</button>
+        </div>
+      )}
+      {!noBook && card.desc?.length > 0 && (
+        <details className="act-book" open={bookOpen}>
+          <summary>Текст книги{card.page ? ` · ${srcLabel(card.page) ?? ""}` : ""} ›</summary>
+          <RulesText paras={card.desc} />
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** A compact row for the turn screen: tap the row for the full card, the button uses it */
+export function ActRow({ card, c, sheet }: { card: ActCard; c: Character; sheet: Sheet }) {
+  const [open, setOpen] = useState(false);
+  const why = blocked(card, c, sheet);
+  const cost = costText(card);
+  const once = card.perTurn ? usedThisTurn(turnOf(c), card.id) >= card.perTurn : false;
+  const statLine = [
+    card.save ? `Сл ${card.save.dc}` : null,
+    ...card.stats.filter((s) => !(card.save && /^Сл/.test(s.label))).map((s) => `${s.value} ${s.label}`),
+    card.range,
+  ].filter(Boolean).slice(0, 3).join(" · ");
+  return (
+    <>
+      <div className={`li act-row ${card.economy}${why ? " off" : ""}`} data-act={card.key}>
+        <EcoBadge economy={card.economy} small />
+        <span className="grow tap" style={{ minWidth: 0, cursor: "pointer" }} onClick={() => setOpen(true)}>
+          <b>{card.name}</b> {cost && <span className={`pill ${why ? "bad" : "accent"}`}>{cost}</span>}
+          {statLine && <div className="act-line">{statLine}</div>}
+          <div className="faint act-short">{card.when ? `${card.when}. ` : ""}{card.summary}</div>
+        </span>
+        <button className="small" disabled={!!why} title={why ?? (once ? "уже было в этом ходу" : undefined)} onClick={() => applyCard(c, sheet, card)}>
+          {once ? "Ещё раз" : "Исп."}
+        </button>
+      </div>
+      <Modal open={open} onClose={() => setOpen(false)} title={card.name}>
+        <ActCardView card={card} c={c} sheet={sheet} />
+      </Modal>
+    </>
+  );
+}
+
+
+const ECO_RANK: Record<Economy, number> = { action: 0, bonus: 1, reaction: 2, none: 3, free: 3, passive: 4 };
+/** the most "active" economy of an owner's cards (a feature with a passive and a reaction card is a reaction) */
+export const mainEconomy = (cards: ActCard[]): Economy | null =>
+  cards.length ? cards.reduce((a, b) => (ECO_RANK[b.economy] < ECO_RANK[a.economy] ? b : a)).economy : null;
+
+/** One feature / trait / feat in a list: economy icon, name, cost, one line of what it does */
+export function AbilityLine({ name, cards, lead, after, onClick }: { name: string; cards: ActCard[]; lead?: ReactNode; after?: ReactNode; onClick: () => void }) {
+  const eco = mainEconomy(cards);
+  const first = cards.find((k) => k.economy === eco) ?? cards[0];
+  const cost = first ? costText(first) : null;
+  return (
+    <div className={`li tap act-row ${eco ?? ""}`} onClick={onClick} data-ability={first?.key}>
+      {eco ? <EcoBadge economy={eco} small /> : <span className="eco small passive">·</span>}
+      <span className="grow" style={{ minWidth: 0 }}>
+        {lead}
+        <b>{name}</b> {cost && <span className="pill accent">{cost}</span>}
+        {first && <div className="faint act-short">{first.summary}</div>}
+      </span>
+      {after}
+    </div>
+  );
+}
+
+/** Cards on top of a feature / trait / feat sheet; the book text shows once, under the last card */
+export function CardsBlock({ cards, c, sheet }: { cards: ActCard[]; c: Character; sheet: Sheet }) {
+  if (!cards.length) return null;
+  return (
+    <div style={{ marginBottom: 10 }}>
+      {cards.map((k, i) => <ActCardView key={k.id} card={k} c={c} sheet={sheet} noBook={i < cards.length - 1} />)}
+    </div>
+  );
+}

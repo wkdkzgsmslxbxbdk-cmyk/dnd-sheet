@@ -108,6 +108,8 @@ export interface Character {
   story?: { personality?: string; ideals?: string; bonds?: string; flaws?: string; allies?: string; history?: string };
   /** finished the creation wizard */
   created?: boolean;
+  /** the current turn in combat: spent action / bonus action / reaction (src/rules/turn.ts) */
+  turn?: import("./turn").Turn;
 }
 
 export function newId(): string {

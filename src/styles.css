@@ -319,3 +319,73 @@ button.dot.big { width: 24px; height: 24px; }
 .empty { text-align: center; padding: 28px 12px; color: var(--text-2); }
 .search { position: sticky; top: 0; background: var(--surface); padding-bottom: 8px; z-index: 1; }
 .tag-new { font-size: 10px; text-transform: uppercase; color: var(--accent-text); background: var(--accent-bg); border-radius: 4px; padding: 1px 4px; }
+
+/* ---------- ability cards (BG3-style) ---------- */
+:root { --eco-action: #2f8f3a; --eco-bonus: #d07a12; --eco-reaction: #8a2be2; --eco-none: #6f6a78; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --eco-action: #6fcf76; --eco-bonus: #f0a640; --eco-reaction: #b98cf0; --eco-none: #a39cae; } }
+:root[data-theme="dark"] { --eco-action: #6fcf76; --eco-bonus: #f0a640; --eco-reaction: #b98cf0; --eco-none: #a39cae; }
+.eco { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: 50%; font-size: 15px; line-height: 1; border: 2px solid currentColor; color: var(--eco-none); background: var(--surface-2); vertical-align: middle; }
+.eco.small { width: 22px; height: 22px; font-size: 11px; border-width: 1.5px; }
+.eco.action { color: var(--eco-action); }
+.eco.bonus { color: var(--eco-bonus); border-radius: 6px; }
+.eco.reaction { color: var(--eco-reaction); }
+.eco.passive { border-style: dashed; }
+h2 .eco.small { margin-right: 4px; position: relative; top: -2px; }
+
+.act { border: 1px solid var(--border); border-left: 4px solid var(--eco-none); border-radius: 12px; padding: 10px 12px; background: var(--surface); }
+.act.action { border-left-color: var(--eco-action); }
+.act.bonus { border-left-color: var(--eco-bonus); }
+.act.reaction { border-left-color: var(--eco-reaction); }
+.act.passive { border-left-style: dashed; }
+.act + .act { margin-top: 8px; }
+.act-head { display: flex; align-items: center; gap: 10px; }
+.act-name { font-size: 15px; }
+.act-cost { white-space: nowrap; }
+.act-when { margin-top: 6px; font-size: 13px; color: var(--text-2); font-style: italic; }
+.act-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 13px; color: var(--text-2); }
+.act-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 6px; margin-top: 8px; }
+.act-stat { background: var(--surface-2); border-radius: 10px; padding: 6px 4px; text-align: center; min-width: 0; }
+.act-stat .v { font-size: 19px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.act-stat .l { font-size: 11px; color: var(--text-2); text-transform: uppercase; overflow-wrap: anywhere; }
+.act-summary { margin-top: 8px; font-size: 14px; line-height: 1.4; }
+.act-book { margin-top: 8px; font-size: 13px; }
+.act-book summary { cursor: pointer; color: var(--accent-text); }
+.act-book[open] summary { margin-bottom: 6px; }
+.act-row { align-items: flex-start; }
+.act-row > .eco { margin-top: 2px; }
+.act-row.off b { opacity: 0.6; }
+.act-row > button { flex: none; align-self: center; }
+.act-line { font-size: 13px; font-weight: 600; color: var(--text); margin-top: 1px; }
+.act-short { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.act-more { margin-top: 6px; }
+.act-more > summary { cursor: pointer; font-size: 13px; color: var(--text-2); padding: 6px 2px; }
+
+/* the turn strip */
+.turn-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.turn-slot { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--surface-2); min-width: 0; text-align: center; }
+.turn-slot .turn-lb { font-size: 12px; font-weight: 600; }
+.turn-slot .turn-v { font-size: 11px; color: var(--good); overflow-wrap: anywhere; line-height: 1.25; }
+.turn-slot.action:not(.spent) { border-color: var(--eco-action); }
+.turn-slot.bonus:not(.spent) { border-color: var(--eco-bonus); }
+.turn-slot.reaction:not(.spent) { border-color: var(--eco-reaction); }
+.turn-slot.spent { opacity: 0.75; border-style: dashed; }
+.turn-slot.spent .turn-v { color: var(--text-2); }
+.turn-slot.spent .eco { opacity: 0.45; }
+
+/* reactions: always at hand at the bottom of the Бой tab */
+.react-plate { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 15; background: var(--surface); border: 1.5px solid var(--eco-reaction); border-radius: 14px; box-shadow: 0 -4px 18px rgba(0, 0, 0, 0.25); }
+.react-plate.spent { border-color: var(--border); }
+.react-head { display: flex; align-items: center; gap: 8px; width: 100%; background: transparent; border: 0; padding: 10px 12px; text-align: left; }
+.react-list { max-height: 50vh; overflow-y: auto; padding: 0 10px 8px; }
+
+/* on-hit chips in the attack roll */
+.riders { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.chip.rider { cursor: pointer; font: inherit; font-size: 13px; color: var(--text); }
+.chip.rider .sub { color: var(--text-2); font-size: 12px; }
+.chip.rider.on .sub { color: var(--accent-text); }
+.chip.rider:disabled { opacity: 0.45; }
+
+/* features tab */
+.feat-filters { position: sticky; top: 52px; z-index: 10; background: var(--bg); padding: 4px 0; }
+.feat-summary { display: flex; gap: 6px; flex-wrap: wrap; }
+.act-passive-list .li { cursor: pointer; }
