@@ -33,7 +33,19 @@ export interface RollResult {
   followUp?: { label: string; run: (crit: boolean) => void };
 }
 
+/** A short message at the bottom of the screen, optionally with one action ("Отменить", "Обновить") */
+export interface Notice {
+  id: string;
+  text: string;
+  action?: { label: string; run: () => void };
+  /** stays until tapped (an app update), otherwise hides by itself */
+  sticky?: boolean;
+}
+
 interface State {
+  notice: Notice | null;
+  notify: (n: Omit<Notice, "id">) => void;
+  dismissNotice: () => void;
   chars: Record<string, Character>;
   currentId: string | null;
   rollMode: RollMode;
@@ -59,6 +71,9 @@ interface State {
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
+      notice: null,
+      notify: (n) => set({ notice: { ...n, id: newId() } }),
+      dismissNotice: () => set({ notice: null }),
       chars: {},
       currentId: null,
       rollMode: "normal",

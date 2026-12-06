@@ -194,6 +194,11 @@ hr { border: 0; border-top: 1px solid var(--border); margin: 12px 0; }
 @keyframes up { from { transform: translateY(30px); opacity: 0.6; } to { transform: none; opacity: 1; } }
 .sheet .grabber { width: 40px; height: 4px; border-radius: 2px; background: var(--border); margin: 0 auto 10px; }
 
+/* one-line notice with an action ("Отменить", "Обновить"): at the top, clear of the roll toast and the bottom nav */
+.notice { position: fixed; left: 0; right: 0; top: calc(6px + env(safe-area-inset-top)); z-index: 70; display: flex; justify-content: center; padding: 0 8px; pointer-events: none; }
+.notice-box { pointer-events: auto; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; background: var(--surface); border: 1px solid var(--accent); border-radius: 12px; padding: 8px 8px 8px 12px; font-size: 13px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
+.notice-box .grow { min-width: 0; overflow-wrap: anywhere; }
+
 /* roll toast */
 .roll {
   /* above dialogs: a roll made from a spell card must stay clickable (Урон / Закрыть) */

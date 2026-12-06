@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { POINT_BUY_BUDGET, POINT_BUY_COST, STANDARD_ARRAY, totalLevel, type AsiChoice, type Character } from "../rules/character";
 import { derive, mod } from "../rules/derive";
+import { defaultSubrace, staleChoices, staleOwners } from "../rules/choices";
 import { ABILITIES, type Ability } from "../rules/types";
 import { catalog } from "../data/catalog";
 import { formatMod, rollDie } from "../rules/dice";
@@ -21,6 +22,7 @@ export function subclassLevel(classId: string): number {
 
 export function Editor({ c, fresh = false, onDone }: { c: Character; fresh?: boolean; onDone: () => void }) {
   const update = useStore((s) => s.update);
+  const notify = useStore((s) => s.notify);
   const upd = (f: (x: Character) => void) => update(c.id, f);
   const sheet = useMemo(() => derive(c), [c]);
   // HP when the editor opened: a level-up adds the gain in maximum to current HP
@@ -28,7 +30,11 @@ export function Editor({ c, fresh = false, onDone }: { c: Character; fresh?: boo
   // Both «Готово» buttons: HP and spent resources follow the new numbers
   const finish = () => {
     const max = sheet.hpMax.value;
+    // picks of a race / subrace / class / feat the character no longer has: remove, with an undo
+    const stale = staleChoices(c, sheet);
+    const removed = Object.fromEntries(stale.map((s) => [s.key, c.choices[s.key]]));
     upd((x) => {
+      for (const s of stale) delete x.choices[s.key];
       if (fresh) x.hp.current = max; // a new character starts at full HP
       else if (x.hp.current > 0 && max > start.max) x.hp.current += max - start.max; // level up: + the gain (a creature at 0 HP stays down)
       if (x.hp.current > max) x.hp.current = max;
@@ -38,6 +44,11 @@ export function Editor({ c, fresh = false, onDone }: { c: Character; fresh?: boo
       for (const h of sheet.hitDice) if ((x.hitDiceUsed[h.die] ?? 0) > h.total) x.hitDiceUsed[h.die] = h.total;
       for (const r of sheet.resources) if ((x.used[r.id] ?? 0) > r.max) x.used[r.id] = r.max;
     });
+    if (stale.length)
+      notify({
+        text: `Сброшены выборы, которые больше не действуют: ${staleOwners(stale)}`,
+        action: { label: "Отменить", run: () => update(c.id, (x) => Object.assign(x.choices, removed)) },
+      });
     onDone();
   };
   const [method, setMethod] = useState<Method>("standard");
@@ -130,8 +141,7 @@ export function Editor({ c, fresh = false, onDone }: { c: Character; fresh?: boo
               value={c.raceId}
               onChange={(e) => upd((x) => {
                 x.raceId = e.target.value;
-                // races whose SRD entry has no subrace (human) start without one
-                x.subraceId = catalog.races[e.target.value].subraces.find((s) => catalog.subraces[s]?.source === "srd") ?? null;
+                x.subraceId = defaultSubrace(e.target.value);
                 x.raceBonusChoice = [];
               })}
             >

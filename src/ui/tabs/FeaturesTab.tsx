@@ -13,6 +13,27 @@ const ABILITY_RU: Record<string, string> = { str: "СИЛ", dex: "ЛОВ", con: 
 const BOOK_RU: Record<string, string> = { srd: "SRD", phb: "КИ", xge: "Занатар", tce: "Таша", scag: "ППМ", eepc: "СЗ", vgm: "Воло", mtf: "Морденкайнен", dmg: "РМ" };
 export const bookLabel = (s?: string) => (s ? BOOK_RU[s] ?? s : "");
 
+/** What the race itself gives, so a race without traits (plain human) doesn't show an empty card */
+export function raceSummary(c: Character): string[] {
+  const race = catalog.races[c.raceId];
+  if (!race) return [];
+  const sub = c.subraceId ? catalog.subraces[c.subraceId] : null;
+  const b: Partial<Record<string, number>> = { ...(sub?.replaceBonuses ? {} : race.bonuses) };
+  for (const [k, v] of Object.entries(sub?.bonuses ?? {})) b[k] = (b[k] ?? 0) + (v ?? 0);
+  if (race.bonusChoice) for (const a of c.raceBonusChoice) b[a] = (b[a] ?? 0) + race.bonusChoice.bonus;
+  const entries = ABILITIES.filter((a) => b[a]).map((a) => [a, b[a]!] as const);
+  const out: string[] = [];
+  if (entries.length === 6 && entries.every(([, v]) => v === entries[0][1])) out.push(`+${entries[0][1]} ко всем характеристикам`);
+  else if (entries.length) out.push(entries.map(([a, v]) => `${ABILITY_RU[a]} ${v > 0 ? "+" : ""}${v}`).join(", "));
+  if (race.bonusChoice && c.raceBonusChoice.length < race.bonusChoice.n) out.push(`ещё +${race.bonusChoice.bonus} к ${race.bonusChoice.n - c.raceBonusChoice.length} на выбор`);
+  out.push(`скорость ${sub?.speed ?? race.speed} фт`);
+  if (race.size) out.push(`размер: ${race.size.toLowerCase()}`);
+  const langs = race.languages.map((l) => catalog.ref.languages.find((x) => x.id === l)?.name ?? l);
+  const extra = (race.languageChoice?.n ?? 0) + (sub?.languageChoice?.n ?? 0);
+  if (langs.length || extra) out.push(`языки: ${[...langs, ...(extra ? [`ещё ${extra} на выбор`] : [])].join(", ").toLowerCase()}`);
+  return out;
+}
+
 const clevelOf = (c: Character, classId: string) => c.classes.find((e) => e.classId === classId)?.level ?? 0;
 
 /** How many option picks are still missing on an owner (feature / trait / feat / background) */
@@ -75,6 +96,7 @@ export function FeaturesTab({ c, sheet }: { c: Character; sheet: Sheet }) {
 
       <div className="card">
         <h2>Раса: {race?.name}{c.subraceId ? `, ${catalog.subraces[c.subraceId]?.name}` : ""}</h2>
+        {race && <div className="chips" style={{ marginBottom: 6 }}>{raceSummary(c).map((s) => <span key={s} className="pill">{s}</span>)}</div>}
         <div className="list">
           {sheet.traits.filter((t) => !t.parent).map((t) => {
             const needs = Boolean(t.options || t.spellOptions || t.profChoice);

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCurrent, useStore } from "./state/store";
 import { derive } from "./rules/derive";
 import { catalog } from "./data/catalog";
@@ -43,6 +43,34 @@ export default function App() {
     <div className="app">
       {c ? <CharacterView c={c} /> : <CharacterList />}
       <RollToast />
+      <NoticeToast />
+    </div>
+  );
+}
+
+/** "Choices reset · Отменить", "New version · Обновить": one line at the top, hides by itself unless sticky */
+function NoticeToast() {
+  const n = useStore((s) => s.notice);
+  const dismiss = useStore((s) => s.dismissNotice);
+  useEffect(() => {
+    if (!n || n.sticky) return;
+    const t = window.setTimeout(() => {
+      if (useStore.getState().notice?.id === n.id) dismiss();
+    }, 10000);
+    return () => window.clearTimeout(t);
+  }, [n, dismiss]);
+  if (!n) return null;
+  return (
+    <div className="notice" role="status">
+      <div className="notice-box">
+        <span className="grow">{n.text}</span>
+        {n.action && (
+          <button className="small primary" onClick={() => { n.action!.run(); dismiss(); }}>
+            {n.action.label}
+          </button>
+        )}
+        <button className="ghost small" aria-label="Скрыть" onClick={dismiss}>✕</button>
+      </div>
     </div>
   );
 }
@@ -100,6 +128,7 @@ function CharacterList() {
         <div className="faint" style={{ textAlign: "center", fontSize: 11 }}>
           Включает материалы System Reference Document 5.1 («SRD 5.1») от Wizards of the Coast LLC, доступного по лицензии Creative Commons Attribution 4.0
           (creativecommons.org/licenses/by/4.0). Перевод на русский выполнен для этого приложения. Данные SRD — проект 5e-bits/5e-database (MIT).
+          <br />{buildLabel()}
         </div>
       </div>
     </>
@@ -199,8 +228,16 @@ function CharacterMenu({ c, open, onClose, onEdit }: { c: Character; open: boole
           </div>
         )}
       </div>
+      <div className="faint" style={{ marginTop: 10, textAlign: "center", fontSize: 11 }}>{buildLabel()}</div>
     </Modal>
   );
+}
+
+/** "Сборка 923ede6 от 5 дек., 03:04" — which version is on this phone */
+export function buildLabel(): string {
+  const at = new Date(__APP_BUILT_AT__);
+  const when = Number.isNaN(at.getTime()) ? "" : ` от ${at.toLocaleString("ru", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`;
+  return `Сборка ${__APP_BUILD__}${when}`;
 }
 
 function DiceTray({ open, onClose }: { open: boolean; onClose: () => void }) {

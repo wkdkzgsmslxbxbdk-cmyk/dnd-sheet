@@ -9,6 +9,7 @@ import { catalog } from "../data/catalog";
 import { DIFFICULTY_RU, guide } from "../data/guide";
 import { formatMod, parseDice, rollExpr } from "../rules/dice";
 import { CHOICE_KINDS, choiceKey, countAt } from "../rules/effects";
+import { defaultSubrace, staleChoices } from "../rules/choices";
 import { useStore } from "../state/store";
 import { Counter, Sheet as Modal, RulesText, srcLabel } from "./common";
 import { Avatar, CLASS_HUE, CLASS_ICON, RACE_ICON, imageToPortrait } from "./Avatar";
@@ -83,7 +84,9 @@ export function Wizard({ c, onDone, onAdvanced, onExit }: { c: Character; onDone
     window.scrollTo(0, 0);
   };
   const finish = () => {
+    const stale = staleChoices(c, sheet); // picks of a subrace / class tried and dropped on the way
     upd((x) => {
+      for (const s of stale) delete x.choices[s.key];
       x.created = true;
       x.hp.current = sheet.hpMax.value;
       if (!x.name.trim() || x.name === "Новый персонаж") x.name = `${race?.name ?? ""} ${cls.name}`.trim();
@@ -408,7 +411,7 @@ function RaceStep({ c, upd }: StepProps) {
     upd((x) => {
       if (x.raceId === id) return;
       x.raceId = id;
-      x.subraceId = catalog.races[id].subraces.find((s) => catalog.subraces[s]?.source === "srd") ?? catalog.races[id].subraces[0] ?? null;
+      x.subraceId = defaultSubrace(id); // the subrace step shows the choice right after
       x.raceBonusChoice = [];
     });
   const list = [...catalog.raceList].sort((a, b) => Number(b.source === "srd" || b.source === "phb") - Number(a.source === "srd" || a.source === "phb") || a.name.localeCompare(b.name, "ru"));
